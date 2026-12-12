@@ -4,9 +4,26 @@ All notable changes to the HAT-FL project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased] — Milestone 0 (`feature/project-foundation`, target tag `v0.1-foundation`)
+## [Unreleased] — Milestone 1 (`feature/dataset-preparation`, target tag `v0.2-ham10000`)
 
-> **Release Status:** Foundation implementation and local verification are complete on `feature/project-foundation`. Review, merge into `main`, creation of `deliverables/00-foundation`, and annotated tag `v0.1-foundation` have **not yet been executed**.
+> **Status:** Dataset pipeline implemented and dry-run validated on `feature/dataset-preparation`; existing external `splits/{train,val,test}.csv` remain preserved untouched pending explicit approval to overwrite.
+
+### Added
+- `src/hatfl/data/preprocessing.py`: metadata validation, `StratifiedGroupKFold(n_splits=20)` 14/3/3 (`70/15/15`) lesion-grouped splitting, invariant validation, split summaries, and safe overwrite-guarded `save_splits()`.
+- `src/hatfl/data/transforms.py`: `224×224` ImageNet-normalized training augmentations and deterministic evaluation transforms.
+- `src/hatfl/data/ham10000.py`: `HAM10000Dataset`, 7-class label mapping, `ProjectPaths`-based image resolution, and DataLoader helpers.
+- `src/hatfl/data/partitioner.py`: lesion-grouped non-IID Dirichlet federated partitioner (`num_clients=20`, `alpha=0.5`, `min_samples_per_client=10`) with strict lesion isolation.
+- `scripts/inspect_dataset.py`: read-only inspection CLI for metadata, splits, and Dirichlet client distributions.
+- `tests/test_dataset.py` and `tests/test_partitioner.py`: synthetic unit and end-to-end integration tests.
+
+### Changed
+- `scripts/prepare_dataset.py`: refactored to use `hatfl.data.preprocessing`, `ProjectPaths`, `configs/dataset.yaml`, and a safe dry-run default (`--write --force` required to replace existing CSVs).
+- `configs/dataset.yaml`: configured `n_splits: 20` (`14/3/3` folds) and validation tolerances (`0.02`).
+- `IMPLEMENTATION_ROADMAP.md` and `docs/deliverables.md`: updated Milestone 1 tag to `v0.2-ham10000` and shifted subsequent milestone tags (`v0.3-fl-baseline` through `v0.9-final-evaluation`).
+
+---
+
+## [0.1.0] — Milestone 0 (`v0.1-foundation`)
 
 ### Added
 - Project documentation: `README.md`, `IMPLEMENTATION_ROADMAP.md`, `CHANGELOG.md`, and `docs/` (`architecture.md`, `dataset_documentation.md`, `experiments.md`, `deliverables.md`).
