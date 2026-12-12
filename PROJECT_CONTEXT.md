@@ -78,8 +78,8 @@ These are provisional starting values and may be adjusted after compatibility an
 ## 7. Development Rules
 
 - Implement and test one milestone at a time.
-- Maintain separate feature branches for development.
-- Merge completed and tested milestones into `main`.
-- Create immutable `deliverables/*` branches for completed milestones.
+- Follow the `feature branch → main → immutable deliverable branch + annotated tag` workflow (with `main` as the integration branch; never use `master`).
+- Maintain separate `feature/*` branches for active development (`main` and `feature/project-foundation` currently exist).
+- Create an immutable `deliverables/*` branch and annotated tag (starting with `deliverables/00-foundation` / `v0.1-foundation`) only after reviewing and merging the completed feature branch into `main`.
 - Never add later development commits to an existing deliverable branch.
 - Document important implementation decisions and experimental results.

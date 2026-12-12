@@ -2,7 +2,7 @@
 
 **HAT-FL: Heterogeneity-Aware Adaptive Multi-Resolution and Temporal Defense Against Joint Data and Model Backdoor Attacks in Federated Learning**
 
-> **Project Status:** Milestone 0 — Project Foundation (`feature/project-foundation`).  
+> **Project Status:** Milestone 0 — Project Foundation implementation and local verification complete on `feature/project-foundation` (review/merge to `main`, `deliverables/00-foundation`, and tag `v0.1-foundation` pending).  
 > Research modules (dataset loaders, federated training, backdoor attacks, DCT/DWT data defenses, heterogeneity-aware/temporal model defenses, blockchain verification, and evaluation metrics) are **scaffolded only** and intentionally not yet implemented.
 
 ---
@@ -63,16 +63,45 @@ HAT-FL/
 
 ---
 
-## 4. Quick Start (Foundation Verification)
+## 4. Dependency Management & Installation Procedure
 
-Use the project virtual environment (`.venv`):
+HAT-FL separates dependency specification across three files with distinct roles:
+
+| File | Purpose |
+|---|---|
+| [`pyproject.toml`](pyproject.toml) | Package metadata, tool config (`pytest`, `ruff`), and direct runtime + `[dev]` dependency bounds (index-agnostic, no `+cu128` local wheel tags). |
+| [`requirements.txt`](requirements.txt) | Reproducible curated environment manifest pinned to the confirmed Windows + CUDA 12.8 setup (`Python 3.11.9`, `torch==2.11.0+cu128`, `torchvision==0.26.0+cu128`, `flwr==1.46.0`, `ray==2.56.0`, etc.). |
+| [`requirements-lock.txt`](requirements-lock.txt) | Exact `pip freeze` lockfile of all direct and transitive packages in the verified `.venv`. |
+
+### Recommended Reproduction Procedure (Windows, Python 3.11.9)
 
 ```powershell
-# Verify Python, PyTorch, Flower, Ray, external paths, and YAML configs
+# 1. Create and activate a Python 3.11.9 virtual environment
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+# 2. Install curated environment dependencies (requires PyTorch cu128 wheel index for +cu128 builds)
+python -m pip install --upgrade pip
+pip install --extra-index-url https://download.pytorch.org/whl/cu128 -r requirements.txt
+
+# 3. Install the local hatfl package in editable mode without altering pinned versions
+pip install --no-deps --no-build-isolation -e .
+```
+
+*(For bit-for-bit transitive reproduction, substitute `-r requirements-lock.txt` with `--extra-index-url https://download.pytorch.org/whl/cu128` in step 2.)*
+
+---
+
+## 5. Quick Start (Foundation Verification)
+
+Use the existing project virtual environment (`.venv`):
+
+```powershell
+# Verify required packages, optional CUDA, imports, external paths, and YAML configs
 .\.venv\Scripts\python.exe scripts\verify_environment.py
 
 # Run foundation unit tests
 .\.venv\Scripts\pytest.exe
 ```
 
-See [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) for the milestone plan and [docs/deliverables.md](docs/deliverables.md) for the Git branching and immutable deliverable snapshot workflow.
+Workflow reminder: `feature branch → main → immutable deliverable branch + annotated tag`. See [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) for the milestone plan and [docs/deliverables.md](docs/deliverables.md) for deliverable snapshot details.

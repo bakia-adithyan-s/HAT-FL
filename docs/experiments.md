@@ -18,7 +18,19 @@ Flower `1.46.0` with Ray `2.56.0` **passed a 3-client, 2-round simulation test**
 - **Framework Policy:** Flower is fixed as the federated learning engine for HAT-FL. Do not switch FL frameworks without explicit justification and documentation.
 - **Verification Command:** Run `.\.venv\Scripts\python.exe scripts\verify_environment.py` to check package versions, CUDA visibility, external directory resolution, and YAML configuration loading.
 
-## 3. Output Storage Policy
+## 3. Dependency Files & Reproduction Procedure
+
+- `pyproject.toml`: Direct runtime and `[dev]` dependencies (index-agnostic).
+- `requirements.txt`: Reproducible curated Windows + CUDA 12.8 environment pins (includes `--extra-index-url https://download.pytorch.org/whl/cu128`).
+- `requirements-lock.txt`: Full `pip freeze` lockfile of the confirmed `.venv`.
+
+To reproduce the environment without altering verified package versions:
+```powershell
+pip install --extra-index-url https://download.pytorch.org/whl/cu128 -r requirements.txt
+pip install --no-deps --no-build-isolation -e .
+```
+
+## 4. Output Storage Policy
 
 All experiment outputs (`logs/`, `runs/`, `reports/`) and checkpoints must be written under:
 - `HATFL_EXPERIMENT_ROOT` (`D:\bakia\experiments\HAT-FL`)
