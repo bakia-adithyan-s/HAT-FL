@@ -1,5 +1,6 @@
-"""Foundation utilities: centralized paths, YAML configs, logging, and reproducibility."""
+"""Foundation utilities: centralized paths, YAML configs, logging, reproducibility, checkpoints."""
 
+from hatfl.utils.checkpoint import load_checkpoint, save_checkpoint
 from hatfl.utils.config import CONFIG_NAMES, load_all_configs, load_config, load_yaml
 from hatfl.utils.logging import get_logger
 from hatfl.utils.paths import ProjectPaths, get_paths
@@ -11,7 +12,9 @@ __all__ = [
     "get_logger",
     "get_paths",
     "load_all_configs",
+    "load_checkpoint",
     "load_config",
     "load_yaml",
+    "save_checkpoint",
     "set_seed",
 ]

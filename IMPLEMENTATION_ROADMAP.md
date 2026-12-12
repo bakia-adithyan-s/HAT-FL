@@ -4,9 +4,9 @@ This roadmap tracks each milestone, its feature branch, its immutable deliverabl
 
 | Milestone | Feature Branch | Deliverable Branch | Tag | Status |
 |---|---|---|---|---|
-| 0. Project Foundation | `feature/project-foundation` | `deliverables/00-foundation` | `v0.1-foundation` | **Complete** |
-| 1. HAM10000 Dataset Preparation | `feature/dataset-preparation` | `deliverables/01-ham10000` | `v0.2-ham10000` | **In Progress** (implemented & dry-run validated; awaiting approval to write split CSVs) |
-| 2. Flower FL Baseline | `feature/flower-baseline` | `deliverables/02-fl-baseline` | `v0.3-fl-baseline` | Pending |
+| 0. Project Foundation | `feature/project-foundation` | `deliverables/00-foundation` | `v0.1-foundation` | **Complete** (released) |
+| 1. HAM10000 Dataset Preparation | `feature/dataset-preparation` | `deliverables/01-ham10000` | `v0.2-ham10000` | **Complete** (released) |
+| 2. Flower FL Baseline | `feature/flower-baseline` | `deliverables/02-fl-baseline` | `v0.3-fl-baseline` | **Implementation Complete** (pending review/release) |
 | 3. Joint Backdoor Attacks | `feature/backdoor-attacks` | `deliverables/03-backdoor-attacks` | `v0.4-backdoor-attacks` | Pending |
 | 4. Adaptive DCT/DWT Data Defense | `feature/dct-dwt-defense` | `deliverables/04-data-defense` | `v0.5-data-defense` | Pending |
 | 5. Heterogeneity & Temporal Model Defense | `feature/model-defense` | `deliverables/05-model-defense` | `v0.6-model-defense` | Pending |
@@ -27,16 +27,17 @@ This roadmap tracks each milestone, its feature branch, its immutable deliverabl
 - Environment verification script and foundation unit tests
 - *Release status:* Implemented and verified on `feature/project-foundation`; merge into `main`, `deliverables/00-foundation`, and tag `v0.1-foundation` will be created after review.
 
-### Milestone 1 — Dataset Preparation (`feature/dataset-preparation`) — In Progress
+### Milestone 1 — Dataset Preparation (`feature/dataset-preparation`) — Complete (`v0.2-ham10000`)
 - Implemented `hatfl.data` (`preprocessing.py`, `transforms.py`, `ham10000.py`, `partitioner.py`)
-- Updated `scripts/prepare_dataset.py` to generate ~70% / ~15% / ~15% lesion-grouped splits (`StratifiedGroupKFold(n_splits=20)` with 14 / 3 / 3 folds) with a safe dry-run default (`--write --force` required to replace existing CSVs)
+- Updated `scripts/prepare_dataset.py` to generate 70% / 15% / 15% lesion-grouped splits (`StratifiedGroupKFold(n_splits=20)` with 14 / 3 / 3 folds: `7013 / 1501 / 1501` images)
 - Added read-only `scripts/inspect_dataset.py` and synthetic dataset/partitioner unit & integration tests (`tests/test_dataset.py`, `tests/test_partitioner.py`)
-- *Pending approval:* Explicit user confirmation to replace `D:\bakia\datasets\HAM10000\splits\{train,val,test}.csv` before release `v0.2-ham10000`.
 
-### Milestone 2 — Flower FL Baseline (`feature/flower-baseline`)
-- ResNet18 backbone (`hatfl.models.resnet`, `hatfl.models.model_utils`)
-- Flower ClientApp, ServerApp, FedAvg strategy, simulation runner (`hatfl.federated`)
-- Baseline training script (`scripts/run_baseline.py`) and federated tests
+### Milestone 2 — Flower FL Baseline (`feature/flower-baseline`) — Implementation Complete (Pending Release `v0.3-fl-baseline`)
+- ResNet18 classifier (`hatfl.models.resnet`) and float-state FedAvg serialization helpers (`hatfl.models.model_utils`)
+- Server-side multi-class evaluation (`hatfl.evaluation.clean_accuracy`) and checkpoint utilities (`hatfl.utils.checkpoint`)
+- Flower `ClientApp`, `ServerApp`, `FedAvg` strategy, and Ray simulation runner (`hatfl.federated`)
+- Baseline runner (`scripts/run_baseline.py`) and synthetic unit/simulation tests (`tests/test_models.py`, `tests/test_evaluation.py`, `tests/test_federated.py`)
+- Validated 20-client, 5-round HAM10000 baseline (`baseline_20c_5r`, `local_epochs=1`, `seed=42`, round 5 best checkpoint): **75.15%** validation accuracy, **48.28%** Macro-F1, **69.83%** Weighted-F1 (Macro-F1 reflects HAM10000 majority-class imbalance toward `nv`).
 
 ### Milestone 3 — Joint Backdoor Attacks (`feature/backdoor-attacks`)
 - Trigger generators, data poisoning (pre-training), model poisoning (post-training scaling/replacement)

@@ -2,8 +2,12 @@
 
 **HAT-FL: Heterogeneity-Aware Adaptive Multi-Resolution and Temporal Defense Against Joint Data and Model Backdoor Attacks in Federated Learning**
 
-> **Project Status:** Milestone 0 — Project Foundation implementation and local verification complete on `feature/project-foundation` (review/merge to `main`, `deliverables/00-foundation`, and tag `v0.1-foundation` pending).
-> Research modules (dataset loaders, federated training, backdoor attacks, DCT/DWT data defenses, heterogeneity-aware/temporal model defenses, blockchain verification, and evaluation metrics) are **scaffolded only** and intentionally not yet implemented.
+> **Project Status:**
+> - **Milestone 0 (Project Foundation):** Complete and released (`v0.1-foundation`)
+> - **Milestone 1 (HAM10000 Dataset Preparation):** Complete and released (`v0.2-ham10000`)
+> - **Milestone 2 (Flower Federated Learning Baseline):** Implementation complete on `feature/flower-baseline`, pending review/release (`v0.3-fl-baseline`)
+>
+> Attack, defense, and blockchain research modules remain **scaffolded only** and intentionally not yet implemented.
 
 ---
 
@@ -100,8 +104,14 @@ Use the existing project virtual environment (`.venv`):
 # Verify required packages, optional CUDA, imports, external paths, and YAML configs
 .\.venv\Scripts\python.exe scripts\verify_environment.py
 
-# Run foundation unit tests
+# Run all unit & synthetic simulation tests
 .\.venv\Scripts\pytest.exe
+
+# Run Flower FedAvg 3-client, 2-round smoke test (HAM10000)
+.\.venv\Scripts\python.exe scripts\run_baseline.py --mode smoke
+
+# Run full 20-client, 5-round Flower FedAvg baseline (HAM10000)
+.\.venv\Scripts\python.exe scripts\run_baseline.py --mode full --rounds 5
 ```
 
 Workflow reminder: `feature branch → main → immutable deliverable branch + annotated tag`. See [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) for the milestone plan and [docs/deliverables.md](docs/deliverables.md) for deliverable snapshot details.

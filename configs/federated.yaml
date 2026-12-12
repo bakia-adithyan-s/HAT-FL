@@ -9,11 +9,14 @@ simulation:
   num_clients: 20
   smoke_test_clients: 3
   num_rounds: 2
+  full_rounds: 5
   fraction_fit: 1.0
-  fraction_evaluate: 1.0
+  # Global evaluation runs centrally on val.csv after round 0 and every FL round.
+  fraction_evaluate: 0.0
   min_fit_clients: 3
-  min_evaluate_clients: 3
+  min_evaluate_clients: 0
   min_available_clients: 3
+  client_num_workers: 0
   client_resources:
     num_cpus: 1
     num_gpus: 0.25
