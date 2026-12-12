@@ -4,7 +4,9 @@ All notable changes to the HAT-FL project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [0.1.0-foundation] - 2026-12-12 (In Progress on `feature/project-foundation`)
+## [Unreleased] — Milestone 0 (`feature/project-foundation`, target tag `v0.1-foundation`)
+
+> **Release Status:** Foundation implementation and local verification are complete on `feature/project-foundation`. Review, merge into `main`, creation of `deliverables/00-foundation`, and annotated tag `v0.1-foundation` have **not yet been executed**.
 
 ### Added
 - Project documentation: `README.md`, `IMPLEMENTATION_ROADMAP.md`, `CHANGELOG.md`, and `docs/` (`architecture.md`, `dataset_documentation.md`, `experiments.md`, `deliverables.md`).
@@ -21,3 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Preserved
 - Existing working files preserved without modification: `scripts/prepare_dataset.py` and local `.env`.
 - Updated `PROJECT_CONTEXT.md` to record confirmed Windows environment versions and the passed Flower 3-client, 2-round simulation test.
+
+### Review Corrections (on `feature/project-foundation`)
+- Aligned Milestone 0 target tag (`v0.1-foundation`), deliverable branch (`deliverables/00-foundation`), and `feature branch → main → immutable deliverable branch + annotated tag` workflow across roadmap and docs without creating release branches or tags yet.
+- Clarified distinct roles of `pyproject.toml`, `requirements.txt` (with PyTorch cu128 wheel index), and `requirements-lock.txt`, plus installation reproduction steps.
+- Enhanced `scripts/verify_environment.py` and `tests/` to clearly separate required dependencies, optional CUDA availability, package imports, external paths, and YAML configs.
+- Documented the known `scripts/prepare_dataset.py` split-ratio discrepancy (~89.41% / 5.59% / 5.00% vs intended ~70% / 15% / 15%) as pending Milestone 1 work.

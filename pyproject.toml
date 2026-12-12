@@ -1,3 +1,5 @@
+# Package metadata, direct runtime dependencies, and dev/tool configuration.
+# For reproducible CUDA 12.8 environment pins, see requirements.txt and requirements-lock.txt.
 [build-system]
 requires = ["setuptools>=78.0", "wheel"]
 build-backend = "setuptools.build_meta"

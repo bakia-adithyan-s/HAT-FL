@@ -1,6 +1,7 @@
-# Core HAT-FL dependencies (aligned with confirmed Windows .venv; see requirements-lock.txt for exact freeze)
-# Note: PyTorch CUDA 12.8 wheels (2.11.0+cu128) require the PyTorch cu128 index if reinstalling:
-#   --extra-index-url https://download.pytorch.org/whl/cu128
+# Reproducible HAT-FL environment installation manifest (aligned with confirmed Windows .venv).
+# Distinct from pyproject.toml (direct package dependencies) and requirements-lock.txt (full pip freeze).
+# Requires the PyTorch CUDA 12.8 wheel index for +cu128 builds:
+--extra-index-url https://download.pytorch.org/whl/cu128
 
 # Federated Learning & Simulation
 flwr==1.46.0

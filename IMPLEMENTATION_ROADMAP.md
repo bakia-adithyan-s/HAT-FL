@@ -4,7 +4,7 @@ This roadmap tracks each milestone, its feature branch, its immutable deliverabl
 
 | Milestone | Feature Branch | Deliverable Branch | Tag | Status |
 |---|---|---|---|---|
-| 0. Project Foundation | `feature/project-foundation` | `deliverables/00-foundation` | `v0.0-foundation` | **In Progress** |
+| 0. Project Foundation | `feature/project-foundation` | `deliverables/00-foundation` | `v0.1-foundation` | **Complete** (on `feature/project-foundation`; snapshot pending merge to `main`) |
 | 1. HAM10000 Dataset Preparation | `feature/dataset-preparation` | `deliverables/01-ham10000` | `v0.1-ham10000` | Pending (existing `scripts/prepare_dataset.py` preserved) |
 | 2. Flower FL Baseline | `feature/flower-baseline` | `deliverables/02-fl-baseline` | `v0.2-fl-baseline` | Pending |
 | 3. Joint Backdoor Attacks | `feature/backdoor-attacks` | `deliverables/03-backdoor-attacks` | `v0.3-backdoor-attacks` | Pending |
@@ -18,17 +18,18 @@ This roadmap tracks each milestone, its feature branch, its immutable deliverabl
 
 ## Milestone Scope Details
 
-### Milestone 0 — Project Foundation (`feature/project-foundation`)
+### Milestone 0 — Project Foundation (`feature/project-foundation`) — Complete
 - Repository layout (`configs/`, `src/hatfl/`, `scripts/`, `tests/`, `notebooks/`, `docs/`)
 - Package initialization (`__init__.py`) and packaging metadata (`pyproject.toml`, `requirements.txt`, `requirements-lock.txt`)
 - Centralized `pathlib.Path` path resolution (`src/hatfl/utils/paths.py`) and YAML config loading (`src/hatfl/utils/config.py`)
 - Logging and reproducibility utilities (`src/hatfl/utils/logging.py`, `src/hatfl/utils/reproducibility.py`)
 - Initial YAML configuration schemas in `configs/`
 - Environment verification script and foundation unit tests
+- *Release status:* Implemented and verified on `feature/project-foundation`; merge into `main`, `deliverables/00-foundation`, and tag `v0.1-foundation` will be created after review.
 
 ### Milestone 1 — Dataset Preparation (`feature/dataset-preparation`)
 - Integrate `hatfl.data` (`ham10000.py`, `preprocessing.py`, `partitioner.py`, `transforms.py`)
-- Lesion-level stratified splits (preserving `scripts/prepare_dataset.py`)
+- **Required fix:** Replace nested `StratifiedGroupKFold` ratios in `scripts/prepare_dataset.py` (currently yielding ~89.41% train / ~5.59% val / ~5.00% test) with a true ~70% / ~15% / ~15% lesion-grouped split across HAM10000 (10,015 images, 7,470 unique `lesion_id`s) preserving zero lesion-level overlap
 - Dirichlet non-IID client partitioning & validation scripts/tests
 
 ### Milestone 2 — Flower FL Baseline (`feature/flower-baseline`)

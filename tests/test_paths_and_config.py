@@ -20,13 +20,32 @@ from hatfl.utils import (
 def test_project_paths_use_pathlib_and_stay_external() -> None:
     paths = get_paths()
     assert isinstance(paths, ProjectPaths)
-    assert isinstance(paths.project_root, Path)
-    assert isinstance(paths.data_root, Path)
-    assert isinstance(paths.experiment_root, Path)
-    assert isinstance(paths.checkpoint_root, Path)
-    assert isinstance(paths.configs_dir, Path)
+
+    derived_paths = (
+        paths.project_root,
+        paths.data_root,
+        paths.experiment_root,
+        paths.checkpoint_root,
+        paths.configs_dir,
+        paths.src_dir,
+        paths.scripts_dir,
+        paths.tests_dir,
+        paths.docs_dir,
+        paths.notebooks_dir,
+        paths.dataset_images_dir,
+        paths.dataset_metadata_file,
+        paths.dataset_splits_dir,
+        paths.experiment_logs_dir,
+        paths.experiment_runs_dir,
+        paths.experiment_reports_dir,
+    )
+    for p in derived_paths:
+        assert isinstance(p, Path)
+
     assert paths.project_root.is_dir()
     assert paths.configs_dir.is_dir()
+    assert paths.configs_dir == paths.project_root / "configs"
+    assert paths.src_dir == paths.project_root / "src"
 
     outside = paths.is_external_outside_repo()
     assert outside == {
@@ -37,18 +56,58 @@ def test_project_paths_use_pathlib_and_stay_external() -> None:
 
 
 def test_env_overrides_are_respected(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    custom_project = tmp_path / "custom_project"
     custom_data = tmp_path / "custom_data"
     custom_exp = tmp_path / "custom_exp"
     custom_ckpt = tmp_path / "custom_ckpt"
 
+    monkeypatch.setenv("HATFL_PROJECT_ROOT", str(custom_project))
     monkeypatch.setenv("HATFL_DATA_ROOT", str(custom_data))
     monkeypatch.setenv("HATFL_EXPERIMENT_ROOT", str(custom_exp))
     monkeypatch.setenv("HATFL_CHECKPOINT_ROOT", str(custom_ckpt))
 
     paths = get_paths()
+    assert paths.project_root == custom_project
+    assert paths.configs_dir == custom_project / "configs"
+    assert paths.src_dir == custom_project / "src"
     assert paths.data_root == custom_data
     assert paths.experiment_root == custom_exp
     assert paths.checkpoint_root == custom_ckpt
+
+
+def test_dotenv_uses_override_false(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    env_file = tmp_path / ".env"
+    dotenv_data = tmp_path / "from_dotenv_data"
+    dotenv_exp = tmp_path / "from_dotenv_exp"
+    preset_exp = tmp_path / "preset_env_exp"
+
+    env_file.write_text(
+        f"HATFL_DATA_ROOT={dotenv_data}\nHATFL_EXPERIMENT_ROOT={dotenv_exp}\n",
+        encoding="utf-8",
+    )
+
+    monkeypatch.delenv("HATFL_DATA_ROOT", raising=False)
+    monkeypatch.setenv("HATFL_EXPERIMENT_ROOT", str(preset_exp))
+
+    paths = get_paths(env_file=env_file)
+    assert paths.data_root == dotenv_data
+    assert paths.experiment_root == preset_exp
+
+
+def test_is_external_outside_repo_detects_nested_paths(tmp_path: Path) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    paths = ProjectPaths(
+        project_root=repo,
+        data_root=repo / "datasets",
+        experiment_root=tmp_path / "experiments",
+        checkpoint_root=repo,
+    )
+    assert paths.is_external_outside_repo() == {
+        "data_root": False,
+        "experiment_root": True,
+        "checkpoint_root": False,
+    }
 
 
 def test_all_yaml_configs_load_cleanly() -> None:
