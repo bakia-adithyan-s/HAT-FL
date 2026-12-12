@@ -4,9 +4,28 @@ All notable changes to the HAT-FL project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased] — Milestone 1 (`feature/dataset-preparation`, target tag `v0.2-ham10000`)
+## [Unreleased] — Milestone 2 (`feature/flower-baseline`, target tag `v0.3-fl-baseline`)
 
-> **Status:** Dataset pipeline implemented and dry-run validated on `feature/dataset-preparation`; existing external `splits/{train,val,test}.csv` remain preserved untouched pending explicit approval to overwrite.
+> **Status:** Milestone 2 implementation and validation complete on `feature/flower-baseline`; pending review, merge to `main`, `deliverables/02-fl-baseline`, and annotated tag `v0.3-fl-baseline`.
+
+### Added
+- `src/hatfl/models/resnet.py` and `src/hatfl/models/model_utils.py`: ResNet18 7-class classifier, CPU/GPU selection, float-state FedAvg parameter serialization (preserving BatchNorm `running_mean`/`running_var` while excluding integer `num_batches_tracked`), and local train/eval loops.
+- `src/hatfl/evaluation/clean_accuracy.py`: server-side multi-class validation metrics (`loss`, `accuracy`, macro/weighted P/R/F1, per-class metrics, `7×7` confusion matrix in `akiec..vasc` order).
+- `src/hatfl/utils/checkpoint.py`: checkpoint save/load utilities writing to `HATFL_CHECKPOINT_ROOT`.
+- `src/hatfl/federated/`: Flower `ClientApp`, `ServerApp`, `FedAvg` strategy (`fraction_evaluate=0.0`), and Ray simulation orchestration saving artifacts to `HATFL_EXPERIMENT_ROOT`.
+- `scripts/run_baseline.py`: CLI supporting `--mode smoke` and `--mode full`.
+- `tests/test_models.py`, `tests/test_evaluation.py`, and `tests/test_federated.py`.
+- Validated HAM10000 3-client/2-round smoke test (`0` failures) and 20-client/5-round baseline (`75.15%` validation accuracy, `48.28%` Macro-F1, `69.83%` Weighted-F1 at round 5 best checkpoint; class-imbalance limitation documented).
+
+### Changed
+- `configs/federated.yaml`: set `fraction_evaluate: 0.0`, `min_evaluate_clients: 0`, `client_num_workers: 0`, and `full_rounds: 5`.
+- `README.md`, `IMPLEMENTATION_ROADMAP.md`, `docs/deliverables.md`, and `docs/experiments.md`: updated Milestone 0 (`v0.1-foundation`) and Milestone 1 (`v0.2-ham10000`) as complete/released, marked Milestone 2 implementation complete pending `v0.3-fl-baseline`, and documented baseline results and class-imbalance limitations.
+
+---
+
+## [0.2.0] — Milestone 1 (`v0.2-ham10000`)
+
+> **Status:** Completed and merged; HAM10000 70/15/15 lesion-grouped split manifests generated and verified (`7013 / 1501 / 1501`).
 
 ### Added
 - `src/hatfl/data/preprocessing.py`: metadata validation, `StratifiedGroupKFold(n_splits=20)` 14/3/3 (`70/15/15`) lesion-grouped splitting, invariant validation, split summaries, and safe overwrite-guarded `save_splits()`.
