@@ -1,148 +1,86 @@
+"""Prepare lesion-grouped 70/15/15 HAM10000 splits with safe dry-run default."""
 
+from __future__ import annotations
+
+import argparse
+import sys
 from pathlib import Path
 
-import pandas as pd
-from sklearn.model_selection import StratifiedGroupKFold
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+SRC_DIR = PROJECT_ROOT / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
 
-# --------------------------------------------------
-# Paths
-# --------------------------------------------------
-
-DATA_ROOT = Path(r"D:\bakia\datasets\HAM10000")
-IMAGE_ROOT = DATA_ROOT / "extracted"
-METADATA_PATH = DATA_ROOT / "HAM10000_metadata"
-
-OUTPUT_ROOT = DATA_ROOT / "splits"
-OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
-
-RANDOM_STATE = 42
-
-# --------------------------------------------------
-# Load metadata
-# --------------------------------------------------
-
-df = pd.read_csv(METADATA_PATH)
-
-required_columns = {"image_id", "lesion_id", "dx"}
-missing_columns = required_columns - set(df.columns)
-
-if missing_columns:
-    raise ValueError(f"Missing metadata columns: {missing_columns}")
-
-# --------------------------------------------------
-# Validate image files
-# --------------------------------------------------
-
-df["image_path"] = df["image_id"].apply(
-    lambda image_id: str(IMAGE_ROOT / f"{image_id}.jpg")
+from hatfl.data.preprocessing import (  # noqa: E402
+    create_lesion_grouped_splits,
+    format_split_report,
+    load_and_validate_metadata,
+    save_splits,
 )
+from hatfl.utils import get_logger, get_paths, load_config  # noqa: E402
 
-missing_images = df[
-    ~df["image_path"].apply(lambda path: Path(path).is_file())
-]
 
-if not missing_images.empty:
-    raise FileNotFoundError(
-        f"{len(missing_images)} metadata records have missing images."
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Generate lesion-grouped stratified 70/15/15 splits for HAM10000.",
+    )
+    parser.add_argument(
+        "--write",
+        action="store_true",
+        help="Write split CSVs to disk. Without this flag, runs in safe dry-run mode.",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Allow overwriting existing train.csv, val.csv, and test.csv when --write is set.",
+    )
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    logger = get_logger("hatfl.prepare_dataset")
+    paths = get_paths()
+    cfg = load_config("dataset", paths=paths)
+
+    dataset_cfg = cfg["dataset"]
+    splits_cfg = cfg["splits"]
+
+    metadata_path = paths.dataset_metadata_file
+    images_dir = paths.dataset_images_dir
+    output_dir = paths.dataset_splits_dir
+
+    logger.info("Loading and validating HAM10000 metadata from %s", metadata_path)
+    df = load_and_validate_metadata(
+        metadata_path=metadata_path,
+        images_dir=images_dir,
+        expected_classes=dataset_cfg["class_names"],
+        verify_images=True,
     )
 
-if df["image_id"].duplicated().any():
-    raise ValueError("Duplicate image IDs found.")
-
-# --------------------------------------------------
-# Group-aware stratified splitting
-#
-# First: 15% test
-# Remaining: 85%
-# Then: 15/85 of the remaining data for validation
-# --------------------------------------------------
-
-X = df["image_id"]
-y = df["dx"]
-groups = df["lesion_id"]
-
-outer_splitter = StratifiedGroupKFold(
-    n_splits=20,
-    shuffle=True,
-    random_state=RANDOM_STATE,
-)
-
-train_val_indices, test_indices = next(
-    outer_splitter.split(X, y, groups)
-)
-
-train_val_df = df.iloc[train_val_indices].copy()
-test_df = df.iloc[test_indices].copy()
-
-inner_splitter = StratifiedGroupKFold(
-    n_splits=17,
-    shuffle=True,
-    random_state=RANDOM_STATE + 1,
-)
-
-train_indices, val_indices = next(
-    inner_splitter.split(
-        train_val_df["image_id"],
-        train_val_df["dx"],
-        train_val_df["lesion_id"],
+    result = create_lesion_grouped_splits(
+        df=df,
+        n_splits=int(splits_cfg["n_splits"]),
+        train_folds=int(splits_cfg["train_folds"]),
+        val_folds=int(splits_cfg["val_folds"]),
+        test_folds=int(splits_cfg["test_folds"]),
+        random_state=int(splits_cfg["random_state"]),
+        expected_classes=dataset_cfg["class_names"],
+        ratio_tolerance=float(splits_cfg.get("ratio_tolerance", 0.02)),
+        class_tolerance=float(splits_cfg.get("class_tolerance", 0.02)),
     )
-)
 
-train_df = train_val_df.iloc[train_indices].copy()
-val_df = train_val_df.iloc[val_indices].copy()
+    print("\n" + format_split_report(result) + "\n")
 
-# --------------------------------------------------
-# Verify lesion-level isolation
-# --------------------------------------------------
+    if not args.write:
+        logger.info("Dry-run complete. No split CSV files were written or modified.")
+        return 0
 
-train_lesions = set(train_df["lesion_id"])
-val_lesions = set(val_df["lesion_id"])
-test_lesions = set(test_df["lesion_id"])
+    written = save_splits(result=result, output_dir=output_dir, overwrite=args.force)
+    for split_name, split_path in written.items():
+        logger.info("Saved %s split manifest to %s", split_name, split_path)
+    return 0
 
-assert train_lesions.isdisjoint(val_lesions)
-assert train_lesions.isdisjoint(test_lesions)
-assert val_lesions.isdisjoint(test_lesions)
 
-# Verify every record appears exactly once
-all_ids = (
-    set(train_df["image_id"])
-    | set(val_df["image_id"])
-    | set(test_df["image_id"])
-)
-
-assert len(all_ids) == len(df)
-assert len(train_df) + len(val_df) + len(test_df) == len(df)
-
-# --------------------------------------------------
-# Save manifests
-# --------------------------------------------------
-
-train_df.to_csv(OUTPUT_ROOT / "train.csv", index=False)
-val_df.to_csv(OUTPUT_ROOT / "val.csv", index=False)
-test_df.to_csv(OUTPUT_ROOT / "test.csv", index=False)
-
-# --------------------------------------------------
-# Report
-# --------------------------------------------------
-
-print("\n========== HAM10000 SPLIT SUMMARY ==========")
-
-for name, split_df in [
-    ("TRAIN", train_df),
-    ("VALIDATION", val_df),
-    ("TEST", test_df),
-]:
-    print(f"\n{name}")
-    print(f"Images: {len(split_df)}")
-    print(f"Unique lesions: {split_df['lesion_id'].nunique()}")
-    print("\nClass distribution:")
-    print(split_df["dx"].value_counts().sort_index())
-
-print("\n========== VERIFICATION ==========")
-print("Total images:", len(all_ids))
-print("Total lesions:", df["lesion_id"].nunique())
-print("Lesion overlap: NONE")
-print("Image duplication: NONE")
-print("All image files found: YES")
-
-print("\nSplit files saved to:", OUTPUT_ROOT)
+if __name__ == "__main__":
+    raise SystemExit(main())

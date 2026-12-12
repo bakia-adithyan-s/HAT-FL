@@ -4,15 +4,15 @@ This roadmap tracks each milestone, its feature branch, its immutable deliverabl
 
 | Milestone | Feature Branch | Deliverable Branch | Tag | Status |
 |---|---|---|---|---|
-| 0. Project Foundation | `feature/project-foundation` | `deliverables/00-foundation` | `v0.1-foundation` | **Complete** (on `feature/project-foundation`; snapshot pending merge to `main`) |
-| 1. HAM10000 Dataset Preparation | `feature/dataset-preparation` | `deliverables/01-ham10000` | `v0.1-ham10000` | Pending (existing `scripts/prepare_dataset.py` preserved) |
-| 2. Flower FL Baseline | `feature/flower-baseline` | `deliverables/02-fl-baseline` | `v0.2-fl-baseline` | Pending |
-| 3. Joint Backdoor Attacks | `feature/backdoor-attacks` | `deliverables/03-backdoor-attacks` | `v0.3-backdoor-attacks` | Pending |
-| 4. Adaptive DCT/DWT Data Defense | `feature/dct-dwt-defense` | `deliverables/04-data-defense` | `v0.4-data-defense` | Pending |
-| 5. Heterogeneity & Temporal Model Defense | `feature/model-defense` | `deliverables/05-model-defense` | `v0.5-model-defense` | Pending |
-| 6. Blockchain Integrity & PoA Security | `feature/blockchain-security` | `deliverables/06-blockchain` | `v0.6-blockchain` | Pending |
-| 7. Integrated HAT-FL Pipeline | `feature/hatfl-integration` | `deliverables/07-integrated-hatfl` | `v0.7-integrated-hatfl` | Pending |
-| 8. Final Evaluation & Ablations | `feature/final-evaluation` | `deliverables/08-final-evaluation` | `v0.8-final-evaluation` | Pending |
+| 0. Project Foundation | `feature/project-foundation` | `deliverables/00-foundation` | `v0.1-foundation` | **Complete** |
+| 1. HAM10000 Dataset Preparation | `feature/dataset-preparation` | `deliverables/01-ham10000` | `v0.2-ham10000` | **In Progress** (implemented & dry-run validated; awaiting approval to write split CSVs) |
+| 2. Flower FL Baseline | `feature/flower-baseline` | `deliverables/02-fl-baseline` | `v0.3-fl-baseline` | Pending |
+| 3. Joint Backdoor Attacks | `feature/backdoor-attacks` | `deliverables/03-backdoor-attacks` | `v0.4-backdoor-attacks` | Pending |
+| 4. Adaptive DCT/DWT Data Defense | `feature/dct-dwt-defense` | `deliverables/04-data-defense` | `v0.5-data-defense` | Pending |
+| 5. Heterogeneity & Temporal Model Defense | `feature/model-defense` | `deliverables/05-model-defense` | `v0.6-model-defense` | Pending |
+| 6. Blockchain Integrity & PoA Security | `feature/blockchain-security` | `deliverables/06-blockchain` | `v0.7-blockchain` | Pending |
+| 7. Integrated HAT-FL Pipeline | `feature/hatfl-integration` | `deliverables/07-integrated-hatfl` | `v0.8-integrated-hatfl` | Pending |
+| 8. Final Evaluation & Ablations | `feature/final-evaluation` | `deliverables/08-final-evaluation` | `v0.9-final-evaluation` | Pending |
 
 ---
 
@@ -27,10 +27,11 @@ This roadmap tracks each milestone, its feature branch, its immutable deliverabl
 - Environment verification script and foundation unit tests
 - *Release status:* Implemented and verified on `feature/project-foundation`; merge into `main`, `deliverables/00-foundation`, and tag `v0.1-foundation` will be created after review.
 
-### Milestone 1 — Dataset Preparation (`feature/dataset-preparation`)
-- Integrate `hatfl.data` (`ham10000.py`, `preprocessing.py`, `partitioner.py`, `transforms.py`)
-- **Required fix:** Replace nested `StratifiedGroupKFold` ratios in `scripts/prepare_dataset.py` (currently yielding ~89.41% train / ~5.59% val / ~5.00% test) with a true ~70% / ~15% / ~15% lesion-grouped split across HAM10000 (10,015 images, 7,470 unique `lesion_id`s) preserving zero lesion-level overlap
-- Dirichlet non-IID client partitioning & validation scripts/tests
+### Milestone 1 — Dataset Preparation (`feature/dataset-preparation`) — In Progress
+- Implemented `hatfl.data` (`preprocessing.py`, `transforms.py`, `ham10000.py`, `partitioner.py`)
+- Updated `scripts/prepare_dataset.py` to generate ~70% / ~15% / ~15% lesion-grouped splits (`StratifiedGroupKFold(n_splits=20)` with 14 / 3 / 3 folds) with a safe dry-run default (`--write --force` required to replace existing CSVs)
+- Added read-only `scripts/inspect_dataset.py` and synthetic dataset/partitioner unit & integration tests (`tests/test_dataset.py`, `tests/test_partitioner.py`)
+- *Pending approval:* Explicit user confirmation to replace `D:\bakia\datasets\HAM10000\splits\{train,val,test}.csv` before release `v0.2-ham10000`.
 
 ### Milestone 2 — Flower FL Baseline (`feature/flower-baseline`)
 - ResNet18 backbone (`hatfl.models.resnet`, `hatfl.models.model_utils`)
