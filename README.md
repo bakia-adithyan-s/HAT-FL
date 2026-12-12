@@ -2,7 +2,7 @@
 
 **HAT-FL: Heterogeneity-Aware Adaptive Multi-Resolution and Temporal Defense Against Joint Data and Model Backdoor Attacks in Federated Learning**
 
-> **Project Status:** Milestone 0 — Project Foundation implementation and local verification complete on `feature/project-foundation` (review/merge to `main`, `deliverables/00-foundation`, and tag `v0.1-foundation` pending).  
+> **Project Status:** Milestone 0 — Project Foundation implementation and local verification complete on `feature/project-foundation` (review/merge to `main`, `deliverables/00-foundation`, and tag `v0.1-foundation` pending).
 > Research modules (dataset loaders, federated training, backdoor attacks, DCT/DWT data defenses, heterogeneity-aware/temporal model defenses, blockchain verification, and evaluation metrics) are **scaffolded only** and intentionally not yet implemented.
 
 ---
