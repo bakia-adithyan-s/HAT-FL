@@ -1,0 +1,29 @@
+# Heterogeneity-Aware & Temporal Model Defense configuration (Milestone 5 — provisional schema)
+model_defense:
+  enabled: false
+  stage: server_aggregation
+
+  feature_extraction:
+    layers:
+      - last_linear
+      - penultimate_conv
+    metrics:
+      - cosine_distance
+      - l2_norm
+      - layer_norm_ratio
+
+  heterogeneity_aware:
+    enabled: true
+    normalize_by_data_distribution: true
+    baseline_window: 3
+
+  temporal_detection:
+    enabled: true
+    history_window: 5
+    anomaly_score_method: robust_zscore
+    zscore_threshold: 2.5
+
+  robust_aggregation:
+    method: heterogeneity_weighted_trimmed_mean
+    trim_ratio: 0.2
+    quarantine_threshold: 0.7

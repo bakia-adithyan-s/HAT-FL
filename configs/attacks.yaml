@@ -1,0 +1,23 @@
+# Joint Backdoor Attack configuration (Milestone 3 — provisional schema, not yet active)
+attacks:
+  enabled: false
+  seed: 42
+  malicious_client_fraction: 0.2
+  malicious_client_ids: []
+  start_round: 1
+  target_class: mel
+
+data_poisoning:
+  enabled: false
+  injection_stage: pre_training
+  poison_rate: 0.2
+  trigger_type: blended_frequency
+  trigger_size: 16
+  trigger_opacity: 0.25
+
+model_poisoning:
+  enabled: false
+  injection_stage: post_training
+  method: model_replacement_scaling
+  scale_factor: 5.0
+  stealth_norm_bound: null

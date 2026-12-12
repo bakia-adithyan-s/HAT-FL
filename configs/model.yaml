@@ -1,0 +1,18 @@
+# Model configuration (Milestone 2 — provisional defaults)
+model:
+  architecture: resnet18
+  num_classes: 7
+  pretrained: true
+  in_channels: 3
+  dropout: 0.0
+
+training:
+  optimizer: adamw
+  learning_rate: 0.0003
+  weight_decay: 0.0001
+  loss_function: cross_entropy
+  batch_size: 32
+  local_epochs: 1
+  num_workers: 2
+  pin_memory: true
+  device: auto

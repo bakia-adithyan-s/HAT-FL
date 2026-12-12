@@ -1,0 +1,31 @@
+# Evaluation & Reporting configuration (Milestone 8 — provisional schema)
+# Performance metrics belong to the evaluation pipeline, not the operational defense loop.
+evaluation:
+  metrics:
+    clean_accuracy:
+      enabled: true
+      average_modes:
+        - macro
+        - weighted
+    attack_success_rate:
+      enabled: true
+      exclude_true_target_samples: true
+    detection_metrics:
+      enabled: true
+      compute_fpr: true
+      compute_fnr: true
+      compute_f1: true
+      compute_auroc: true
+    overhead:
+      measure_round_time_sec: true
+      measure_client_defense_ms: true
+      measure_server_defense_ms: true
+      measure_blockchain_ms: true
+      measure_payload_bytes: true
+
+reporting:
+  save_csv: true
+  save_json: true
+  save_plots: true
+  # Outputs written to HATFL_EXPERIMENT_ROOT/reports
+  plots_dpi: 300

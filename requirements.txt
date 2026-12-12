@@ -1,0 +1,44 @@
+# Core HAT-FL dependencies (aligned with confirmed Windows .venv; see requirements-lock.txt for exact freeze)
+# Note: PyTorch CUDA 12.8 wheels (2.11.0+cu128) require the PyTorch cu128 index if reinstalling:
+#   --extra-index-url https://download.pytorch.org/whl/cu128
+
+# Federated Learning & Simulation
+flwr==1.46.0
+flwr-datasets==0.6.1
+ray==2.56.0
+
+# Deep Learning
+torch==2.11.0+cu128
+torchvision==0.26.0+cu128
+torchaudio==2.11.0+cu128
+
+# Scientific Computing & Image / Signal Processing
+numpy==2.4.6
+pandas==3.1.2
+pillow==13.0.0
+scikit-learn==1.9.1
+scipy==1.17.1
+PyWavelets==1.9.0
+opencv-python-headless==5.1.0.95
+
+# Configuration & Environment
+PyYAML==6.0.4
+python-dotenv==1.2.4
+pydantic==2.14.4
+pydantic-settings==2.16.4
+
+# Cryptography / Security Primitives
+cryptography==50.0.2
+pycryptodome==3.24.1
+
+# Visualization & Logging
+matplotlib==3.11.2
+seaborn==0.13.2
+tqdm==4.70.1
+rich==14.3.4
+tensorboard==2.22.0
+
+# Testing & Code Quality
+pytest==9.2.0
+pytest-cov==7.1.0
+ruff==0.17.7

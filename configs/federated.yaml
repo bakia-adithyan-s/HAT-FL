@@ -1,0 +1,23 @@
+# Federated Learning configuration (Milestone 2 — Flower + Ray)
+framework:
+  name: flower
+  flwr_version: "1.46.0"
+  ray_version: "2.56.0"
+  simulation_backend: ray
+
+simulation:
+  num_clients: 20
+  smoke_test_clients: 3
+  num_rounds: 2
+  fraction_fit: 1.0
+  fraction_evaluate: 1.0
+  min_fit_clients: 3
+  min_evaluate_clients: 3
+  min_available_clients: 3
+  client_resources:
+    num_cpus: 1
+    num_gpus: 0.25
+
+strategy:
+  baseline: FedAvg
+  seed: 42

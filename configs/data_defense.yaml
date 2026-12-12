@@ -1,0 +1,21 @@
+# Adaptive Multi-Resolution Data Defense configuration (Milestone 4 — provisional schema)
+data_defense:
+  enabled: false
+  stage: client_pre_training
+  transforms:
+    dct:
+      enabled: true
+      block_size: 8
+      high_freq_cutoff_ratio: 0.75
+    dwt:
+      enabled: true
+      wavelet: db2
+      level: 2
+      subbands:
+        - LH
+        - HL
+        - HH
+  adaptive_filtering:
+    threshold_mode: adaptive_iqr
+    energy_percentile_threshold: 95.0
+    preserve_clinical_low_freq: true

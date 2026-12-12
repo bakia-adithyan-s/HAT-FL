@@ -1,0 +1,17 @@
+# Blockchain Update Integrity & PoA configuration (Milestone 6 — provisional schema)
+# Note: Blockchain verification proves update integrity & origin, not benignity.
+blockchain:
+  enabled: false
+  consensus: proof_of_authority
+  hash_algorithm: sha256
+  signature_scheme: ed25519
+  merkle_tree:
+    enabled: true
+    leaf_hash: sha256
+  poa:
+    num_validators: 3
+    block_interval_rounds: 1
+    verify_before_aggregation: true
+  ledger_storage:
+    # Stored under HATFL_EXPERIMENT_ROOT outside the Git repo
+    subdir: blockchain_ledger
