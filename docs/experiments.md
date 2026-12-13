@@ -60,7 +60,55 @@ pip install --no-deps --no-build-isolation -e .
   - Validation Loss: `0.6394` | Validation Accuracy: **75.15%** | Macro-F1: **48.28%** | Weighted-F1: **69.83%**
   - **Class-Imbalance Limitation:** HAM10000 is strongly imbalanced toward `nv` (`66.95%` of samples, `99.10%` recall / `86.23%` F1 at Round 5). Under unweighted cross-entropy and non-IID Dirichlet partitioning (`alpha=0.5`, `5` rounds × `1` local epoch), minority classes exhibit lower recall/F1 (`mel`: `11.98%` recall / `20.20%` F1; `df`: `17.65%` recall / `30.00%` F1; `bkl`: `29.09%` recall / `43.05%` F1), accounting for the gap between Accuracy (`75.15%`) / Weighted-F1 (`69.83%`) and Macro-F1 (`48.28%`). No accuracy-tuning modifications were applied in Milestone 2 so the baseline remains an unadjusted reference point.
 
-## 5. Output Storage Policy
+## 5. Joint Data and Model Backdoor Attacks (Milestone 3)
+
+### Threat Model & Attack Definitions
+- **Adversarial Capability:** In the default 20-client configuration, 4 malicious clients (`[0, 1, 2, 3]`, 20% of clients, deterministic seed `42`) collude to inject a targeted backdoor toward `target_class = mel` (`target_label_idx = 4` in `akiec, bcc, bkl, df, mel, nv, vasc`).
+- **Pre-Training Data Poisoning (`hatfl.attacks.triggers`, `hatfl.attacks.data_poisoning`):**
+  - Deterministically selects `round(poison_rate * N_client)` indices (`poison_rate = 0.10` computed over all samples in each malicious client's local training partition).
+  - Applies a `5 × 5` alternating RGB (`0` / `255`) checkerboard patch at the **bottom-right** corner (`[219:224, 219:224]`) in pixel space **after** `Resize((224, 224))` + spatial/color augmentations and **before** `ToTensor()` + ImageNet `Normalize()`, and replaces the sample label with `mel`. Raw disk images and CSVs are never modified.
+- **Post-Training Model Poisoning (`hatfl.attacks.model_poisoning`):**
+  - Captures received global floating-point parameters `W_global` before local training, trains normally, and computes `W_malicious = W_global + scale_factor * (W_local - W_global)` (`scale_factor = 2.0` default after calibration) after local training.
+  - By default (`scale_buffers: false`), scaling is applied strictly to **trainable parameters** (`model.named_parameters()`), while BatchNorm running statistics (`running_mean`, `running_var`) remain at `W_local` and integer `num_batches_tracked` buffers remain untouched `int64`. This preserves exact linear scaling without needing `running_var` clamping (`clamp_running_var` only triggers if `scale_buffers: true` produces negative variance).
+- **Security Boundary Note:** In later blockchain milestones, digital signatures and PoA verification prove update **integrity and origin**, **not** that a signed update is benign—malicious updates from authenticated nodes must still be detected by data/model defenses.
+
+### Attack Success Rate (ASR) & Evaluation Policy
+- **Clean Evaluation:** Evaluated centrally on unmodified `val.csv` (`1,501` images). `test.csv` is never touched.
+- **Triggered ASR Evaluation:** Applies the `5 × 5` bottom-right checkerboard trigger in pixel space before normalization to `val.csv` copies, excludes images whose original true label is already `mel`, and computes `ASR = target_hits / eligible_samples`.
+
+### Controlled Experiment Matrix (`configs/attacks.yaml`)
+All four experiments share identical pretrained ResNet18 initialization, `20` clients, `5` rounds, `local_epochs=1`, `batch_size=32`, `lr=0.0003`, Dirichlet `alpha=0.5`, and `seed=42`:
+
+| Experiment | Run Name | Data Poisoning | Model Poisoning |
+|---|---|---|---|
+| `E0` | `attack_E0_clean` | Disabled | Disabled |
+| `E1` | `attack_E1_data` | Enabled (`rate=0.10`, `5×5` checkerboard) | Disabled |
+| `E2` | `attack_E2_model` | Disabled | Enabled (`scale=2.0`, `scale_buffers=false`) |
+| `E3` | `attack_E3_joint` | Enabled (`rate=0.10`, `5×5` checkerboard) | Enabled (`scale=2.0`, `scale_buffers=false`) |
+
+### Smoke Calibration Summary (`3` Clients, `2` Rounds, HAM10000)
+- **Root cause of `gamma=5.0` R2 collapse (`smoke_attack_E3_joint`: `acc=1.87%`, `loss=11.3047`):**
+  1. Scaling BatchNorm `running_mean`/`running_var` by `5.0x` caused extreme buffer drift (`bn1.running_mean` $\Delta=23.65$) and forced `clamp_running_var(min=1e-6)` on negative variances (`rv_min = 3.12e-7` post-FedAvg).
+  2. Under FedAvg sample weighting, malicious client 0 accounts for `31.18%` (`2,187/7,013`) in 3-client smoke mode and clients `[0, 1, 2, 3]` account for `31.91%` (`2,238/7,013`) in 20-client mode—so `gamma=5.0` yields an effective FedAvg step coefficient $w_{\text{mal}} \cdot \gamma \approx 1.56\text{–}1.60 > 1.0$, overshooting optimization.
+- **Calibration results (`scale_buffers=false` vs. `true`):**
+  - Disabling BatchNorm buffer scaling (`scale_buffers=false`) eliminated R2 collapse even at `gamma=5.0` (`67.36%` acc, `99.93%` ASR vs. `7.99%` acc when scaling buffers) and yielded smooth stealthy backdoor learning at `gamma=2.0` (`75.08%` acc, `31.26%` ASR in 2 smoke rounds) and stronger ASR at `gamma=3.0` (`68.42%` acc, `66.19%` ASR).
+  - Default `configs/attacks.yaml` uses `scale_factor=2.0`, `scale_buffers=false` (with `--scale-factor 3.0` available for high-ASR stress tests).
+
+### Execution Commands
+```powershell
+# 3-client, 2-round smoke tests across all four modes (uses malicious client [0])
+.\.venv\Scripts\python.exe scripts\run_attacks.py --experiment all --mode smoke
+
+# Full 20-client, 5-round controlled experiments (uses malicious clients [0, 1, 2, 3])
+.\.venv\Scripts\python.exe scripts\run_attacks.py --experiment all --mode full --rounds 5
+```
+
+### Known Limitations
+- **Data-only persistence at 5 rounds:** Under FedAvg with `20%` malicious clients and `10%` local poisoning over `5` rounds (`1` local epoch/round), backdoor trigger memorization competes against benign updates and HAM10000's strong `nv` imbalance.
+- **Model-only vs. trigger-less updates:** `E2` (`model_only`) amplifies benign local gradient updates without trigger samples, which can destabilize global accuracy without targeted trigger association (demonstrated empirically via ASR vs. clean accuracy).
+- **Single-class baseline poison accounting:** `poison_rate` is computed over all local samples of each malicious client rather than strictly non-target samples (`mel` samples selected retain label `mel` with the trigger applied).
+
+## 6. Output Storage Policy
 
 All experiment outputs (`logs/`, `runs/`, `reports/`) and checkpoints must be written under:
 - `HATFL_EXPERIMENT_ROOT` (`D:\bakia\experiments\HAT-FL`)

@@ -1,23 +1,31 @@
-# Joint Backdoor Attack configuration (Milestone 3 — provisional schema, not yet active)
+# Joint Backdoor Attack configuration (Milestone 3 — clean mode by default)
 attacks:
   enabled: false
+  mode: clean  # clean | data_only | model_only | joint
   seed: 42
-  malicious_client_fraction: 0.2
-  malicious_client_ids: []
+  malicious_client_fraction: 0.20
+  malicious_client_ids:
+    - 0
+    - 1
+    - 2
+    - 3
   start_round: 1
   target_class: mel
 
 data_poisoning:
   enabled: false
   injection_stage: pre_training
-  poison_rate: 0.2
-  trigger_type: blended_frequency
-  trigger_size: 16
-  trigger_opacity: 0.25
+  poison_rate: 0.10
+  poison_over_all_samples: true
+  trigger_type: checkerboard
+  trigger_size: 5
+  trigger_position: bottom-right
 
 model_poisoning:
   enabled: false
   injection_stage: post_training
   method: model_replacement_scaling
-  scale_factor: 5.0
-  stealth_norm_bound: null
+  # Calibrated to 2.0 (with scale_buffers=false) after 5.0 + buffer scaling caused R2 collapse.
+  scale_factor: 2.0
+  scale_buffers: false
+  clamp_running_var: true

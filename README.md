@@ -5,9 +5,10 @@
 > **Project Status:**
 > - **Milestone 0 (Project Foundation):** Complete and released (`v0.1-foundation`)
 > - **Milestone 1 (HAM10000 Dataset Preparation):** Complete and released (`v0.2-ham10000`)
-> - **Milestone 2 (Flower Federated Learning Baseline):** Implementation complete on `feature/flower-baseline`, pending review/release (`v0.3-fl-baseline`)
+> - **Milestone 2 (Flower Federated Learning Baseline):** Complete and released (`v0.3-fl-baseline`)
+> - **Milestone 3 (Joint Data & Model Backdoor Attacks):** Implementation in progress on `feature/backdoor-attacks` (planned release `v0.4-backdoor-attacks`)
 >
-> Attack, defense, and blockchain research modules remain **scaffolded only** and intentionally not yet implemented.
+> Defense and blockchain research modules remain **scaffolded only** and intentionally not yet implemented.
 
 ---
 
@@ -112,6 +113,12 @@ Use the existing project virtual environment (`.venv`):
 
 # Run full 20-client, 5-round Flower FedAvg baseline (HAM10000)
 .\.venv\Scripts\python.exe scripts\run_baseline.py --mode full --rounds 5
+
+# Run Milestone 3 attack smoke tests (E0..E3, 3 clients, 2 rounds)
+.\.venv\Scripts\python.exe scripts\run_attacks.py --experiment all --mode smoke
+
+# Run Milestone 3 controlled attack experiments (E0..E3, 20 clients, 5 rounds)
+.\.venv\Scripts\python.exe scripts\run_attacks.py --experiment all --mode full --rounds 5
 ```
 
 Workflow reminder: `feature branch → main → immutable deliverable branch + annotated tag`. See [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) for the milestone plan and [docs/deliverables.md](docs/deliverables.md) for deliverable snapshot details.
