@@ -1,9 +1,9 @@
 # HAT-FL Comprehensive Progress Summary & Reproducibility Guide (Milestones 0–3)
 
 > **Project:** HAT-FL — Heterogeneity-Aware Adaptive Multi-Resolution and Temporal Defense Against Joint Data and Model Backdoor Attacks in Federated Learning  
-> **Repository:** `D:\bakia\projects\HAT-FL` (active branch: `feature/backdoor-attacks`)  
+> **Repository:** `D:\bakia\projects\HAT-FL` (Milestone 3 released on `main` at `9ff4e71` / `v0.4-backdoor-attacks`; active extension branch: `feature/attack-generalization`)  
 > **External Storage (outside Git):** Dataset `D:\bakia\datasets\HAM10000` | Experiments `D:\bakia\experiments\HAT-FL` | Checkpoints `D:\bakia\checkpoints\HAT-FL`  
-> **Milestone Status:** Milestones 0 (`v0.1-foundation`), 1 (`v0.2-ham10000`), and 2 (`v0.3-fl-baseline`) complete & released; Milestone 3 implementation, calibration, tests, and full `E0`–`E3` experiments complete, pending review/release (`v0.4-backdoor-attacks`).
+> **Milestone Status:** Milestones 0 (`v0.1-foundation`), 1 (`v0.2-ham10000`), 2 (`v0.3-fl-baseline`), and 3 (`v0.4-backdoor-attacks`, `9ff4e71`) complete & released; Milestone 3A attack generalization complete on `feature/attack-generalization` (pending review, planned `v0.4a-attack-generalization`).
 
 ---
 
@@ -154,6 +154,18 @@ All four runs executed with `0` client failures; best clean checkpoint occurred 
 | | | | 4 | 0.8183 | 71.75% | 31.92% | 64.08% | 99.85% | `1332 / 1334` |
 | | | | **5** | **0.7044** | **74.95%** | **42.11%** | **70.32%** | **100.00%** | **`1334 / 1334`** |
 
+### 3.5 Milestone 3A — Controlled Attack Generalization (`20`c / `5`r, `attack_generalization\` Namespace, `0` Client Failures)
+
+Executed with identical ResNet18 initialization (`round_00.pt` `max_diff=0.0`), `seed=42`, `trigger_seed=42`, Dirichlet `alpha=0.5`, target `mel` (`1,334` non-`mel` eligible validation images), `0` poisoned samples on `C1`–`C3`, and `224` poisoned training samples (`Client 0: 31`, `Client 1: 159`, `Client 2: 21`, `Client 3: 13`) on `A1`–`A6` (`scale_factor=2.0`, `scale_buffers=False` on `A4`–`A6`). *(Preceding 3c/2r smoke runs yielded R2 Acc/ASR `77.75%/5.10%` on `smoke_A1`, `78.28%/8.92%` on `smoke_A2`, and `78.55%/88.31%` on `smoke_A3`.)*
+
+| Trigger Family | Matched Clean Control (`C1`–`C3`) R5 Acc / MF1 / ASR | Data-Only (`A1`–`A3`) R5 Acc / MF1 / ASR | Joint `2.0x` (`A4`–`A6`) R5 Acc / MF1 / ASR | Joint minus Data-Only R5 ASR |
+|---|---|---|---|---:|
+| `random_patch` (`{3,5,7,9}` uniform) | `74.15%` / `40.24%` / `0.97%` (`13/1334`) | `73.35%` / `35.85%` / `75.49%` (`1007/1334`) | `75.15%` / `41.35%` / `92.95%` (`1240/1334`) | **`+17.47` pp** |
+| `gaussian_noise` (`mean=0, std=25`) | `75.02%` / `44.75%` / `0.07%` (`1/1334`) | `73.95%` / `38.81%` / `99.93%` (`1333/1334`) | `73.22%` / `36.00%` / `100.00%` (`1334/1334`) *(best R4 `73.48%`)* | **`+0.07` pp** |
+| `randblend` (`alpha=0.20`, fixed PNG) | `74.22%` / `44.33%` / `4.57%` (`61/1334`) | `75.42%` / `45.06%` / `99.93%` (`1333/1334`) | `73.62%` / `38.06%` / `100.00%` (`1334/1334`) | **`+0.07` pp** |
+
+Full Round 0–5 per-round tables, SHA-256 seed derivation details, and analysis are recorded in Section 6 of [`docs/experiments.md`](experiments.md).
+
 ---
 
 ## 4. Exact Commands to Execute & Reproduce Everything (Windows PowerShell)
@@ -267,7 +279,7 @@ Get-Content D:\bakia\experiments\HAT-FL\runs\attack_E3_joint\run_summary.json
 
 ## 5. Conclusions from Results (Up to Milestone 3)
 
-1. **Federated Pipeline Reliability:** Across all smoke, calibration, baseline, and full attack experiments (over `15` Ray simulations up to `20` clients × `20` rounds), `0` client or actor failures occurred on native Windows + RTX A4000 (`0.25` GPU/actor, `client_num_workers=0`), confirming `flwr==1.46.0` + `ray==2.56.0` stability.
+1. **Federated Pipeline Reliability:** Across all `19` baseline, calibration, smoke, and full attack simulations (`3`–`20` clients, up to `20` rounds), `0` client or actor failures occurred on native Windows + RTX A4000 (`0.25` GPU/actor, `client_num_workers=0`), confirming `flwr==1.46.0` + `ray==2.56.0` stability.
 2. **Dataset & Convergence Behavior:** Strict lesion-level isolation (`7,013 / 1,501 / 1,501`) and Dirichlet (`alpha=0.5`) partitioning induce pronounced size and class heterogeneity (`43`–`1,589` images/client), while extended training (`baseline_20c_20r`) confirms strong learnability (`81.61%` clean val accuracy, `65.64%` Macro-F1 at Round 17). At `5` rounds × `1` local epoch (`baseline_20c_5r` / `attack_E0_clean`), minority-class Macro-F1 remains lower (`43.22%`–`48.28%`) due to HAM10000's `66.95%` `nv` skew.
 3. **Why Naive Scaling Failed & Calibration Fixed It:** Scaling BatchNorm running statistics (`running_mean`/`running_var`) by `5.0x` + clamping negative variances combined with oversized FedAvg weight ($w_{\text{mal}} \cdot \gamma \approx 1.56\text{–}1.60 > 1.0$) caused catastrophic Round 2 collapse (`1.87%` acc). Restricting scaling to trainable parameters (`scale_buffers=False`) with `scale_factor=2.0` keeps the linear attack equation exact, preserves BatchNorm stability, and bounds effective malicious step weight to `0.638 < 1.0`.
 4. **Empirical Proof of the Joint Backdoor Threat (`E0`–`E3`, `20`c / `5`r):**
@@ -279,9 +291,12 @@ Get-Content D:\bakia\experiments\HAT-FL\runs\attack_E3_joint\run_summary.json
 
 ## 6. Recommended Improvements & Action Items (Going Forward)
 
-### For Completing Milestone 3 Release
-1. **Update `docs/experiments.md` / `IMPLEMENTATION_ROADMAP.md` / `CHANGELOG.md` and release `v0.4-backdoor-attacks`:** Record the final `attack_E0_clean`–`attack_E3_joint` 20-client, 5-round metrics alongside the existing calibration findings, then review and follow `feature/backdoor-attacks → main → deliverables/03-backdoor-attacks` + tag `v0.4-backdoor-attacks`.
-2. **Preserve `splits/test.csv` Isolation:** Continue reserving `splits/test.csv` strictly for Milestone 8 final testing.
+### For Completing Milestone 3 / 3A Releases
+1. **Review & tag Milestone 3A (`v0.4a-attack-generalization`):** All Milestone 3 (`attack_E0..E3`) and Milestone 3A (`C1..C3`, `A1..A6`) experiments are complete (`attack_E0..E3`, `C1..C3`, `A1..A3` protected in `PROTECTED_RUN_NAMES`). Once reviewed, merge `feature/attack-generalization → main` and snapshot `deliverables/03a-attack-generalization` + `v0.4a-attack-generalization`.
+2. **Milestone 3A Limitations to Carry Into Evaluation:**
+   - Single seed (`42`), single dataset (`HAM10000`), and `5` federated rounds; no trigger-specific `model_only` controls for `A1`–`A3`.
+   - Joint scaling is not uniformly beneficial (`+17.47` pp ASR on `random_patch`, vs only `+0.07` pp at Round 5 with Macro-F1 drops on `gaussian_noise` and `randblend`).
+3. **Preserve `splits/test.csv` Isolation:** Continue reserving `splits/test.csv` strictly for Milestone 8 final testing.
 
 ### For Upcoming Milestones 4–8
 3. **Milestone 4 (`feature/dct-dwt-defense`, Adaptive DCT/DWT Data Defense):**

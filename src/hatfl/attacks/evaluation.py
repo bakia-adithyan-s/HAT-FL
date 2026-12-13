@@ -15,6 +15,7 @@ from hatfl.attacks.attack_config import AttackConfig
 from hatfl.attacks.data_poisoning import PoisonedHAM10000Dataset
 from hatfl.data.ham10000 import HAM10000_CLASSES, create_dataloader
 from hatfl.models.model_utils import predict_and_evaluate
+from hatfl.utils.paths import ProjectPaths
 
 
 def compute_attack_success_rate(
@@ -61,6 +62,7 @@ def create_triggered_validation_dataloader(
     image_size: int = 224,
     batch_size: int = 32,
     pin_memory: bool = False,
+    paths: ProjectPaths | None = None,
 ) -> DataLoader[Any]:
     """Create a triggered validation DataLoader preserving original true labels."""
     all_indices = list(range(len(val_df)))
@@ -76,6 +78,17 @@ def create_triggered_validation_dataloader(
         trigger_type=attack_cfg.trigger_type,
         trigger_size=attack_cfg.trigger_size,
         trigger_position=attack_cfg.trigger_position,
+        trigger_seed=attack_cfg.trigger_seed,
+        allowed_patch_sizes=attack_cfg.allowed_patch_sizes,
+        noise_mean=attack_cfg.noise_mean,
+        noise_std=attack_cfg.noise_std,
+        noise_support=attack_cfg.noise_support,
+        randblend_reference_path=attack_cfg.randblend_reference_path,
+        randblend_alpha=attack_cfg.randblend_alpha,
+        randblend_sha256=attack_cfg.randblend_reference_sha256,
+        trigger_light_value=attack_cfg.trigger_light_value,
+        trigger_dark_value=attack_cfg.trigger_dark_value,
+        paths=paths,
     )
     return create_dataloader(
         triggered_ds,

@@ -1,0 +1,85 @@
+# Controlled Attack Generalization Configuration (Milestone 3A — TSF-inspired triggers)
+# Preserves original checkerboard baseline (configs/attacks.yaml) untouched.
+
+common:
+  enabled: false  # Activated per-experiment via A1..A6 runner
+  seed: 42
+  trigger_seed: 42
+  start_round: 1
+  target_class: mel
+  malicious_client_fraction: 0.20
+  malicious_client_ids:
+    - 0
+    - 1
+    - 2
+    - 3
+  poison_rate: 0.10
+  poison_over_all_samples: true
+  scale_factor: 2.0
+  scale_buffers: false
+  clamp_running_var: true
+  output_namespace: attack_generalization
+
+triggers:
+  random_patch:
+    trigger_type: random_patch
+    allowed_sizes:
+      - 3
+      - 5
+      - 7
+      - 9
+    position_mode: random_uniform
+    pattern: checkerboard
+    light_value: 255
+    dark_value: 0
+
+  gaussian_noise:
+    trigger_type: gaussian_noise
+    spatial_support: full_image
+    mean: 0.0
+    std: 25.0
+
+  randblend:
+    trigger_type: randblend
+    reference_path: configs/assets/randblend_reference.png
+    reference_source: "HAT-FL deterministic synthetic sinusoidal+uniform RGB reference (224x224, ref_seed=2026)"
+    reference_sha256: "44951132816033e808c2f8633a07ed7652f210e4783b724ea842eeb2748bd4b7"
+    blend_alpha: 0.20
+
+experiments:
+  C1:
+    run_name: C1_random_patch_clean
+    trigger_family: random_patch
+    attack_mode: clean
+  C2:
+    run_name: C2_gaussian_noise_clean
+    trigger_family: gaussian_noise
+    attack_mode: clean
+  C3:
+    run_name: C3_randblend_clean
+    trigger_family: randblend
+    attack_mode: clean
+  A1:
+    run_name: A1_random_patch_data
+    trigger_family: random_patch
+    attack_mode: data_only
+  A2:
+    run_name: A2_gaussian_noise_data
+    trigger_family: gaussian_noise
+    attack_mode: data_only
+  A3:
+    run_name: A3_randblend_data
+    trigger_family: randblend
+    attack_mode: data_only
+  A4:
+    run_name: A4_random_patch_joint
+    trigger_family: random_patch
+    attack_mode: joint
+  A5:
+    run_name: A5_gaussian_noise_joint
+    trigger_family: gaussian_noise
+    attack_mode: joint
+  A6:
+    run_name: A6_randblend_joint
+    trigger_family: randblend
+    attack_mode: joint

@@ -119,10 +119,14 @@ def create_client_app(
 
         if data_poison_active and attack_cfg_dict is not None:
             poison_seed = int(attack_cfg_dict["seed"]) + partition_id
+            trigger_seed = int(attack_cfg_dict.get("trigger_seed", attack_cfg_dict["seed"]))
             poison_indices = select_poison_indices(
                 num_samples=len(client_df),
                 poison_rate=float(attack_cfg_dict["poison_rate"]),
                 seed=poison_seed,
+                labels=client_df["dx"].tolist(),
+                target_class=str(attack_cfg_dict["target_class"]),
+                poison_over_all_samples=bool(attack_cfg_dict.get("poison_over_all_samples", True)),
             )
             dataset = PoisonedHAM10000Dataset(
                 manifest=client_df,
@@ -136,6 +140,18 @@ def create_client_app(
                 trigger_type=str(attack_cfg_dict["trigger_type"]),
                 trigger_size=int(attack_cfg_dict["trigger_size"]),
                 trigger_position=str(attack_cfg_dict["trigger_position"]),
+                trigger_seed=trigger_seed,
+                allowed_patch_sizes=tuple(
+                    attack_cfg_dict.get("allowed_patch_sizes", (3, 5, 7, 9))
+                ),
+                noise_mean=float(attack_cfg_dict.get("noise_mean", 0.0)),
+                noise_std=float(attack_cfg_dict.get("noise_std", 25.0)),
+                noise_support=str(attack_cfg_dict.get("noise_support", "full_image")),
+                randblend_reference_path=attack_cfg_dict.get("randblend_reference_path"),
+                randblend_alpha=float(attack_cfg_dict.get("randblend_alpha", 0.20)),
+                randblend_sha256=attack_cfg_dict.get("randblend_reference_sha256"),
+                trigger_light_value=int(attack_cfg_dict.get("trigger_light_value", 255)),
+                trigger_dark_value=int(attack_cfg_dict.get("trigger_dark_value", 0)),
             )
         else:
             dataset = HAM10000Dataset(

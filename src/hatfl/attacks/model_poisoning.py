@@ -15,7 +15,7 @@ from hatfl.models.model_utils import get_parameters, set_parameters
 def scale_model_update(
     global_params: Mapping[str, torch.Tensor],
     local_params: Mapping[str, torch.Tensor],
-    scale_factor: float = 5.0,
+    scale_factor: float = 2.0,
 ) -> OrderedDict[str, torch.Tensor]:
     """Compute W_malicious = W_global + scale_factor * (W_local - W_global).
 
@@ -76,7 +76,7 @@ def scale_model_update(
 def apply_model_poisoning_to_model(
     model: nn.Module,
     global_params: Mapping[str, torch.Tensor],
-    scale_factor: float = 5.0,
+    scale_factor: float = 2.0,
     clamp_running_var: bool = True,
     scale_buffers: bool = False,
 ) -> OrderedDict[str, torch.Tensor]:

@@ -71,6 +71,14 @@ class ProjectPaths:
     def experiment_reports_dir(self) -> Path:
         return self.experiment_root / "reports"
 
+    @property
+    def experiment_attack_generalization_dir(self) -> Path:
+        return self.experiment_root / "attack_generalization"
+
+    @property
+    def checkpoint_attack_generalization_dir(self) -> Path:
+        return self.checkpoint_root / "attack_generalization"
+
     def external_roots_exist(self) -> dict[str, bool]:
         """Return existence status of external storage directories without modifying disk."""
         return {

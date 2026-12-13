@@ -6,7 +6,8 @@
 > - **Milestone 0 (Project Foundation):** Complete and released (`v0.1-foundation`)
 > - **Milestone 1 (HAM10000 Dataset Preparation):** Complete and released (`v0.2-ham10000`)
 > - **Milestone 2 (Flower Federated Learning Baseline):** Complete and released (`v0.3-fl-baseline`)
-> - **Milestone 3 (Joint Data & Model Backdoor Attacks):** Implementation in progress on `feature/backdoor-attacks` (planned release `v0.4-backdoor-attacks`)
+> - **Milestone 3 (Joint Data & Model Backdoor Attacks):** Complete and released (`v0.4-backdoor-attacks`)
+> - **Milestone 3A (TSF-Inspired Attack Generalization):** Complete on `feature/attack-generalization`, pending review/release (`v0.4a-attack-generalization`)
 >
 > Defense and blockchain research modules remain **scaffolded only** and intentionally not yet implemented.
 
@@ -117,8 +118,14 @@ Use the existing project virtual environment (`.venv`):
 # Run Milestone 3 attack smoke tests (E0..E3, 3 clients, 2 rounds)
 .\.venv\Scripts\python.exe scripts\run_attacks.py --experiment all --mode smoke
 
-# Run Milestone 3 controlled attack experiments (E0..E3, 20 clients, 5 rounds)
-.\.venv\Scripts\python.exe scripts\run_attacks.py --experiment all --mode full --rounds 5
+# Run Milestone 3A attack generalization data-only smoke tests (A1..A3, 3 clients, 2 rounds)
+.\.venv\Scripts\python.exe scripts\run_attack_generalization.py --experiment all_data --mode smoke
+
+# Run Milestone 3A matched clean controls + data-only / joint runs (requires --run-name if reusing C1..C3/A1..A3)
+.\.venv\Scripts\python.exe scripts\run_attack_generalization.py --experiment A4 --mode full --run-name repro_A4_random_patch_joint
+
+# Run Milestone 3 controlled attack experiments (E0..E3 reference baseline; requires --run-name since attack_E0..E3 are protected)
+.\.venv\Scripts\python.exe scripts\run_attacks.py --experiment E3 --mode full --rounds 5 --run-name repro_attack_E3_joint
 ```
 
 Workflow reminder: `feature branch → main → immutable deliverable branch + annotated tag`. See [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) for the milestone plan and [docs/deliverables.md](docs/deliverables.md) for deliverable snapshot details.
