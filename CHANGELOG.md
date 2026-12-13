@@ -4,9 +4,28 @@ All notable changes to the HAT-FL project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased] — Milestone 3 (`feature/backdoor-attacks`, target tag `v0.4-backdoor-attacks`)
+## [Unreleased] — Milestone 3A (`feature/attack-generalization`, planned `v0.4a-attack-generalization`)
 
-> **Status:** Milestone 3 backdoor attack framework in progress on `feature/backdoor-attacks`; release snapshot `deliverables/03-backdoor-attacks` and tag `v0.4-backdoor-attacks` not yet created.
+> **Status:** Implementation, verification (`48` pytest cases, Ruff, env check), and full 20-client/5-round `C1`–`C3` & `A1`–`A6` experiments completed on `feature/attack-generalization` (branched from `main` at `9ff4e71`); release snapshot `deliverables/03a-attack-generalization` and tag `v0.4a-attack-generalization` not yet created.
+
+### Added
+- `configs/attack_generalization.yaml` and fixed pattern asset `configs/assets/randblend_reference.png` (SHA-256 `44951132816033e808c2f8633a07ed7652f210e4783b724ea842eeb2748bd4b7`).
+- Extended `src/hatfl/attacks/triggers.py`, `data_poisoning.py`, `attack_config.py`, and `evaluation.py` with `random_patch`, `gaussian_noise`, and `randblend` trigger families and `SHA-256(trigger_seed|trigger_type|image_id)` per-sample deterministic seeding.
+- Matched clean controls `C1`–`C3` (`0` poisoned samples, rejecting malicious/poison overrides) alongside data-only (`A1`–`A3`) and joint (`A4`–`A6`) experiments under `attack_generalization\`.
+- Added `run_attack_generalization_experiment` and `output_subdir="attack_generalization"` support in `src/hatfl/federated/simulation.py`, plus `scripts/run_attack_generalization.py` CLI (`C1`–`C3`, `A1`–`A6`).
+- Added automated generalization test suite (`tests/test_attack_generalization.py`, `8` tests; `48` total repository tests passing).
+- Executed 3-client/2-round `A1`–`A3` smoke validation and full 20-client/5-round `C1`–`C3` and `A1`–`A6` experiments (`0` client failures; `C1` `0.97%` ASR, `A1` `75.49%`, `A4` `92.95%`; `C2` `0.07%`, `A2` `99.93%`, `A5` `100.00%`; `C3` `4.57%`, `A3` `99.93%`, `A6` `100.00%`).
+
+### Fixed / Reconciled
+- Added `attack_E0_clean..attack_E3_joint`, `C1_random_patch_clean..C3_randblend_clean`, and `A1_random_patch_data..A3_randblend_data` to `PROTECTED_RUN_NAMES` in `src/hatfl/federated/simulation.py`.
+- Wired `poison_over_all_samples` from YAML/config into `select_poison_indices()`, aligned legacy `5.0` fallback defaults in `model_poisoning.py` / `attack_config.py` to calibrated `2.0`, and fixed startup trigger summary logging in `simulation.py`.
+- Reconciled `docs/experiments.md`, `IMPLEMENTATION_ROADMAP.md`, `README.md`, `CHANGELOG.md`, `docs/deliverables.md`, and `docs/milestone_0_to_3_summary.md` to reflect `v0.4-backdoor-attacks` (`9ff4e71`), full `E0`–`E3` results, and complete Milestone 3A `C1`–`C3` / `A1`–`A6` methodology, results, and limitations.
+
+---
+
+## [0.4.0] — Milestone 3 (`v0.4-backdoor-attacks`, commit `9ff4e71`)
+
+> **Status:** Completed and merged into `main` (`9ff4e71`, `deliverables/03-backdoor-attacks`, `v0.4-backdoor-attacks`). Full 20-client/5-round reference runs: `E0` `73.88%` acc / `0.52%` ASR; `E1` `73.82%` acc / `90.10%` ASR; `E2` `74.68%` acc / `0.45%` ASR; `E3` `74.95%` acc / `100.00%` ASR.
 
 ### Added
 - `src/hatfl/attacks/triggers.py`: non-mutating pixel-space `5×5` bottom-right checkerboard trigger generation and coordinate helpers.

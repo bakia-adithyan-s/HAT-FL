@@ -21,7 +21,9 @@ from hatfl.attacks.attack_config import (
     EXPERIMENT_RUN_NAMES,
     AttackConfig,
     build_attack_config_from_yaml,
+    build_generalization_attack_config,
 )
+from hatfl.attacks.data_poisoning import select_poison_indices
 from hatfl.attacks.evaluation import create_triggered_validation_dataloader
 from hatfl.data.ham10000 import (
     HAM10000_CLASSES,
@@ -41,7 +43,22 @@ from hatfl.utils.logging import get_logger
 from hatfl.utils.paths import ProjectPaths, get_paths
 from hatfl.utils.reproducibility import set_seed
 
-PROTECTED_RUN_NAMES: frozenset[str] = frozenset({"baseline_20c_5r", "smoke_3c_2r"})
+PROTECTED_RUN_NAMES: frozenset[str] = frozenset(
+    {
+        "baseline_20c_5r",
+        "smoke_3c_2r",
+        "attack_E0_clean",
+        "attack_E1_data",
+        "attack_E2_model",
+        "attack_E3_joint",
+        "C1_random_patch_clean",
+        "C2_gaussian_noise_clean",
+        "C3_randblend_clean",
+        "A1_random_patch_data",
+        "A2_gaussian_noise_data",
+        "A3_randblend_data",
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -136,6 +153,7 @@ def run_federated_baseline(
     images_dir_override: Path | None = None,
     attack_cfg: AttackConfig | None = None,
     evaluate_asr: bool = False,
+    output_subdir: str | None = None,
 ) -> BaselineRunSummary:
     """Execute a Flower FedAvg simulation on HAM10000 (clean or with configured attack hooks)."""
     resolved_paths = paths if paths is not None else get_paths()
@@ -194,14 +212,36 @@ def run_federated_baseline(
         or f"baseline_{normalized_mode}_{resolved_clients}c_{resolved_rounds}r_{timestamp}"
     )
 
-    if attack_cfg is not None and resolved_run_name in PROTECTED_RUN_NAMES:
+    if resolved_run_name in PROTECTED_RUN_NAMES:
         raise ValueError(
-            f"Refusing to reuse protected Milestone 2 run name '{resolved_run_name}' "
-            "for an attack experiment."
+            f"Refusing to reuse protected reference run name '{resolved_run_name}'."
         )
 
-    exp_dir = resolved_paths.experiment_runs_dir / resolved_run_name
-    ckpt_dir = resolved_paths.checkpoint_root / resolved_run_name
+    if output_subdir is not None:
+        cleaned_subdir = output_subdir.strip()
+        if (
+            not cleaned_subdir
+            or ".." in cleaned_subdir
+            or "/" in cleaned_subdir
+            or "\\" in cleaned_subdir
+            or Path(cleaned_subdir).is_absolute()
+        ):
+            raise ValueError(
+                f"Invalid output_subdir '{output_subdir}'. Expected a single relative folder name."
+            )
+        exp_dir = resolved_paths.experiment_root / cleaned_subdir / resolved_run_name
+        ckpt_dir = resolved_paths.checkpoint_root / cleaned_subdir / resolved_run_name
+    else:
+        exp_dir = resolved_paths.experiment_runs_dir / resolved_run_name
+        ckpt_dir = resolved_paths.checkpoint_root / resolved_run_name
+
+    repo_root_resolved = resolved_paths.project_root.resolve()
+    for target_dir in (exp_dir.resolve(), ckpt_dir.resolve()):
+        if target_dir == repo_root_resolved or repo_root_resolved in target_dir.parents:
+            raise ValueError(
+                f"Refusing to write simulation outputs inside Git repository: {target_dir}"
+            )
+
     exp_dir.mkdir(parents=True, exist_ok=True)
     ckpt_dir.mkdir(parents=True, exist_ok=True)
 
@@ -236,19 +276,24 @@ def run_federated_baseline(
     if attack_cfg is not None and attack_cfg.enabled:
         logger.info(
             "Attack config | malicious_clients=%s | target=%s (%d) | "
-            "data_poison=%s (rate=%.2f, trigger=%s %dx%d %s) | "
+            "data_poison=%s (rate=%.2f, trigger=%s) | "
             "model_poison=%s (scale=%.2f)",
             list(attack_cfg.malicious_client_ids),
             attack_cfg.target_class,
             attack_cfg.target_label_idx,
             attack_cfg.data_poisoning_enabled,
             attack_cfg.poison_rate,
-            attack_cfg.trigger_type,
-            attack_cfg.trigger_size,
-            attack_cfg.trigger_size,
-            attack_cfg.trigger_position,
+            attack_cfg.build_trigger_summary(),
             attack_cfg.model_poisoning_enabled,
             attack_cfg.scale_factor,
+        )
+    elif attack_cfg is not None and evaluate_asr:
+        logger.info(
+            "Clean control config | malicious_clients=[] | poison_rate=0.00 | "
+            "eval_target=%s (%d) | trigger=%s",
+            attack_cfg.target_class,
+            attack_cfg.target_label_idx,
+            attack_cfg.build_trigger_summary(),
         )
 
     # Load ONLY train and val manifests; test.csv is strictly excluded during FL rounds.
@@ -309,6 +354,7 @@ def run_federated_baseline(
             image_size=image_size,
             batch_size=resolved_batch_size,
             pin_memory=pin_memory and device.type == "cuda",
+            paths=resolved_paths,
         )
         target_label_idx = attack_cfg.target_label_idx
 
@@ -335,12 +381,40 @@ def run_federated_baseline(
         "client_num_workers": resolved_client_workers,
         "fraction_train": float(sim_cfg.get("fraction_fit", 1.0)),
         "fraction_evaluate": 0.0,
+        "output_subdir": output_subdir,
         "attack_mode": attack_mode,
+        "attack_seed": attack_cfg.seed if attack_cfg is not None else None,
+        "trigger_seed": attack_cfg.trigger_seed if attack_cfg is not None else None,
+        "trigger_config": attack_cfg.build_trigger_summary() if attack_cfg is not None else None,
         "attack": attack_cfg.to_dict() if attack_cfg is not None else None,
     }
     (exp_dir / "config_snapshot.json").write_text(
         json.dumps(run_config_snapshot, indent=2), encoding="utf-8"
     )
+
+    client_poison_counts: dict[str, int] = {}
+    total_poisoned_train_images = 0
+    if attack_cfg is not None:
+        for cid, manifest_df in partition_result.client_manifests.items():
+            if (
+                attack_cfg.enabled
+                and attack_cfg.data_poisoning_enabled
+                and cid in attack_cfg.malicious_client_ids
+            ):
+                p_indices = select_poison_indices(
+                    num_samples=len(manifest_df),
+                    poison_rate=attack_cfg.poison_rate,
+                    seed=attack_cfg.seed + cid,
+                    labels=manifest_df["dx"].tolist(),
+                    target_class=attack_cfg.target_class,
+                    poison_over_all_samples=attack_cfg.poison_over_all_samples,
+                )
+                n_poisoned = len(p_indices)
+            else:
+                n_poisoned = 0
+            client_poison_counts[str(cid)] = n_poisoned
+            total_poisoned_train_images += n_poisoned
+
     client_summary_payload = {
         "num_clients": partition_result.stats.num_clients,
         "alpha": partition_result.stats.alpha,
@@ -350,6 +424,8 @@ def run_federated_baseline(
         "val_images": len(val_df),
         "val_lesions": int(val_df["lesion_id"].nunique()) if "lesion_id" in val_df.columns else 0,
         "malicious_client_ids": list(attack_cfg.malicious_client_ids) if attack_cfg else [],
+        "total_poisoned_train_images": total_poisoned_train_images,
+        "client_poison_counts": client_poison_counts,
         "client_image_counts": {
             str(k): v for k, v in partition_result.stats.client_image_counts.items()
         },
@@ -498,20 +574,21 @@ def run_federated_baseline(
 
     summary_payload: dict[str, Any] = {
         "run_name": resolved_run_name,
+        "output_subdir": output_subdir,
         "attack_mode": attack_mode,
+        "fl_seed": resolved_seed,
+        "attack_seed": attack_cfg.seed if attack_cfg else None,
+        "trigger_seed": attack_cfg.trigger_seed if attack_cfg else None,
         "malicious_client_ids": list(attack_cfg.malicious_client_ids) if attack_cfg else [],
         "poison_rate": attack_cfg.poison_rate if attack_cfg else 0.0,
+        "poison_over_all_samples": attack_cfg.poison_over_all_samples if attack_cfg else True,
+        "total_poisoned_train_samples": total_poisoned_train_images if attack_cfg else 0,
         "target_class": attack_cfg.target_class if attack_cfg else None,
         "trigger_config": (
-            {
-                "type": attack_cfg.trigger_type,
-                "size": attack_cfg.trigger_size,
-                "position": attack_cfg.trigger_position,
-            }
-            if attack_cfg is not None
-            else None
+            attack_cfg.build_trigger_summary() if attack_cfg is not None else None
         ),
         "model_update_scale": attack_cfg.scale_factor if attack_cfg else 1.0,
+        "scale_buffers": attack_cfg.scale_buffers if attack_cfg else False,
         "duration_sec": float(total_duration_sec),
         "best_round": int(best_entry["round"]),
         "best_accuracy": float(best_entry["accuracy"]),
@@ -633,6 +710,7 @@ def run_attack_experiment(
         scale_factor_override=scale_factor,
         seed_override=attack_seed,
         scale_buffers_override=scale_buffers,
+        project_root=resolved_paths.project_root,
     )
 
     default_name = EXPERIMENT_RUN_NAMES[attack_cfg.mode]
@@ -661,4 +739,104 @@ def run_attack_experiment(
         images_dir_override=images_dir_override,
         attack_cfg=attack_cfg,
         evaluate_asr=True,
+    )
+
+
+def run_attack_generalization_experiment(
+    *,
+    experiment: str = "A1",
+    mode: str = "smoke",
+    num_clients: int | None = None,
+    num_rounds: int | None = None,
+    local_epochs: int | None = None,
+    batch_size: int | None = None,
+    learning_rate: float | None = None,
+    seed: int | None = None,
+    pretrained: bool | None = None,
+    client_num_workers: int | None = None,
+    device_override: str | None = None,
+    malicious_client_ids: Sequence[int] | None = None,
+    poison_rate: float | None = None,
+    scale_factor: float | None = None,
+    scale_buffers: bool | None = None,
+    attack_seed: int | None = None,
+    trigger_seed: int | None = None,
+    run_name: str | None = None,
+    output_subdir: str | None = None,
+    paths: ProjectPaths | None = None,
+    train_df_override: pd.DataFrame | None = None,
+    val_df_override: pd.DataFrame | None = None,
+    images_dir_override: Path | None = None,
+) -> BaselineRunSummary:
+    """Run one controlled Milestone 3A attack generalization experiment (A1..A6)."""
+    resolved_paths = paths if paths is not None else get_paths()
+    dataset_cfg = load_config("dataset", paths=resolved_paths)
+    fed_cfg = load_config("federated", paths=resolved_paths)
+    gen_raw = load_config("attack_generalization", paths=resolved_paths)
+
+    normalized_sim_mode = mode.strip().lower()
+    if normalized_sim_mode not in {"smoke", "full"}:
+        raise ValueError(f"Unsupported mode '{mode}'. Expected 'smoke' or 'full'.")
+
+    sim_cfg = fed_cfg["simulation"]
+    resolved_clients = (
+        num_clients
+        if num_clients is not None
+        else (
+            int(sim_cfg["smoke_test_clients"])
+            if normalized_sim_mode == "smoke"
+            else int(sim_cfg["num_clients"])
+        )
+    )
+
+    class_names = tuple(dataset_cfg["dataset"].get("class_names", HAM10000_CLASSES))
+    image_size = int(dataset_cfg["dataset"].get("image_size", 224))
+
+    default_name, attack_cfg = build_generalization_attack_config(
+        gen_raw,
+        experiment=experiment,
+        num_clients=resolved_clients,
+        class_names=class_names,
+        image_size=image_size,
+        malicious_ids_override=malicious_client_ids,
+        poison_rate_override=poison_rate,
+        scale_factor_override=scale_factor,
+        seed_override=attack_seed,
+        trigger_seed_override=trigger_seed,
+        scale_buffers_override=scale_buffers,
+        project_root=resolved_paths.project_root,
+    )
+
+    resolved_subdir = (
+        output_subdir
+        if output_subdir is not None
+        else str(gen_raw["common"].get("output_namespace", "attack_generalization"))
+    )
+
+    if run_name is not None:
+        resolved_run_name = run_name
+    elif normalized_sim_mode == "smoke":
+        resolved_run_name = f"smoke_{default_name}"
+    else:
+        resolved_run_name = default_name
+
+    return run_federated_baseline(
+        mode=normalized_sim_mode,
+        num_clients=resolved_clients,
+        num_rounds=num_rounds,
+        local_epochs=local_epochs,
+        batch_size=batch_size,
+        learning_rate=learning_rate,
+        seed=seed,
+        pretrained=pretrained,
+        client_num_workers=client_num_workers,
+        device_override=device_override,
+        run_name=resolved_run_name,
+        paths=resolved_paths,
+        train_df_override=train_df_override,
+        val_df_override=val_df_override,
+        images_dir_override=images_dir_override,
+        attack_cfg=attack_cfg,
+        evaluate_asr=True,
+        output_subdir=resolved_subdir,
     )

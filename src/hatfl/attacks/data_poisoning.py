@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
@@ -12,7 +13,18 @@ from PIL import Image
 from torch.utils.data import Dataset
 from torchvision import transforms
 
-from hatfl.attacks.triggers import apply_trigger_to_pil
+from hatfl.attacks.triggers import (
+    DEFAULT_GAUSSIAN_NOISE_MEAN,
+    DEFAULT_GAUSSIAN_NOISE_STD,
+    DEFAULT_GAUSSIAN_NOISE_SUPPORT,
+    DEFAULT_RANDBLEND_ALPHA,
+    DEFAULT_RANDOM_PATCH_SIZES,
+    SUPPORTED_RANDOM_PATCH_POSITIONS,
+    SUPPORTED_TRIGGER_POSITIONS,
+    SUPPORTED_TRIGGER_TYPES,
+    apply_trigger_to_pil,
+    load_randblend_reference,
+)
 from hatfl.data.ham10000 import HAM10000_CLASSES, build_label_mapping
 from hatfl.data.transforms import IMAGENET_MEAN, IMAGENET_STD
 from hatfl.utils.paths import ProjectPaths, get_paths
@@ -22,27 +34,55 @@ def select_poison_indices(
     num_samples: int,
     poison_rate: float,
     seed: int = 42,
+    *,
+    labels: Sequence[str] | None = None,
+    target_class: str | None = None,
+    poison_over_all_samples: bool = True,
 ) -> list[int]:
-    """Deterministically select sample indices over all client samples for poisoning.
+    """Deterministically select sample indices for data poisoning.
 
-    Poison count is computed over all `num_samples` in the client's local training
-    partition: `n_poison = int(round(poison_rate * num_samples))`.
+    When `poison_over_all_samples=True` (default Milestone 3 convention), poison count
+    is `int(round(poison_rate * num_samples))` sampled over all client training samples.
+    When `poison_over_all_samples=False`, only non-target samples (`label != target_class`)
+    are eligible and the count is computed over those eligible non-target samples.
     """
     if num_samples < 0:
         raise ValueError(f"num_samples must be non-negative, got {num_samples}.")
-    if not 0.0 <= poison_rate <= 1.0:
+    if not math.isfinite(poison_rate) or not 0.0 <= poison_rate <= 1.0:
         raise ValueError(f"poison_rate must be in [0.0, 1.0], got {poison_rate}.")
+    if not isinstance(poison_over_all_samples, bool):
+        raise ValueError(
+            f"poison_over_all_samples must be a bool, got {type(poison_over_all_samples).__name__}."
+        )
 
     if num_samples == 0 or poison_rate == 0.0:
         return []
 
-    n_poison = int(round(poison_rate * num_samples))
+    if poison_over_all_samples:
+        candidate_indices = list(range(num_samples))
+    else:
+        if labels is None or target_class is None:
+            raise ValueError(
+                "labels and target_class are required when poison_over_all_samples=False."
+            )
+        if len(labels) != num_samples:
+            raise ValueError(
+                f"Length mismatch: len(labels)={len(labels)} != num_samples={num_samples}."
+            )
+        candidate_indices = [
+            idx for idx, label in enumerate(labels) if str(label) != str(target_class)
+        ]
+
+    if not candidate_indices:
+        return []
+
+    n_poison = int(round(poison_rate * len(candidate_indices)))
     if n_poison == 0:
         return []
-    n_poison = min(n_poison, num_samples)
+    n_poison = min(n_poison, len(candidate_indices))
 
     rng = np.random.default_rng(seed)
-    chosen = rng.choice(num_samples, size=n_poison, replace=False)
+    chosen = rng.choice(candidate_indices, size=n_poison, replace=False)
     return sorted(int(idx) for idx in chosen)
 
 
@@ -96,6 +136,16 @@ class PoisonedHAM10000Dataset(Dataset[Any]):
         trigger_type: str = "checkerboard",
         trigger_size: int = 5,
         trigger_position: str = "bottom-right",
+        trigger_seed: int = 42,
+        allowed_patch_sizes: Sequence[int] = DEFAULT_RANDOM_PATCH_SIZES,
+        noise_mean: float = DEFAULT_GAUSSIAN_NOISE_MEAN,
+        noise_std: float = DEFAULT_GAUSSIAN_NOISE_STD,
+        noise_support: str = DEFAULT_GAUSSIAN_NOISE_SUPPORT,
+        randblend_reference_path: Path | str | None = None,
+        randblend_alpha: float = DEFAULT_RANDBLEND_ALPHA,
+        randblend_sha256: str | None = None,
+        trigger_light_value: int = 255,
+        trigger_dark_value: int = 0,
         paths: ProjectPaths | None = None,
     ) -> None:
         if isinstance(manifest, Path):
@@ -117,10 +167,12 @@ class PoisonedHAM10000Dataset(Dataset[Any]):
         if unknown_labels:
             raise ValueError(f"Manifest contains unknown labels: {sorted(unknown_labels)}")
 
+        resolved_paths = paths
         if images_dir is not None:
             self.images_dir = images_dir
         else:
-            resolved_paths = paths if paths is not None else get_paths()
+            if resolved_paths is None:
+                resolved_paths = get_paths()
             self.images_dir = resolved_paths.dataset_images_dir
 
         self.df = df.reset_index(drop=True)
@@ -165,9 +217,75 @@ class PoisonedHAM10000Dataset(Dataset[Any]):
 
         self.pil_transform = build_pil_stage_transform(split=split, image_size=image_size)
         self.tensor_transform = build_tensor_normalize_transform()
-        self.trigger_type = trigger_type
-        self.trigger_size = trigger_size
-        self.trigger_position = trigger_position
+
+        t_type = trigger_type.strip().lower()
+        if t_type not in SUPPORTED_TRIGGER_TYPES:
+            raise ValueError(
+                f"Unsupported trigger_type '{trigger_type}'. "
+                f"Expected one of {SUPPORTED_TRIGGER_TYPES}."
+            )
+        self.trigger_type = t_type
+        self.trigger_size = int(trigger_size)
+        self.trigger_position = trigger_position.strip().lower()
+        self.trigger_seed = int(trigger_seed)
+        self.allowed_patch_sizes = tuple(int(s) for s in allowed_patch_sizes)
+        self.noise_mean = float(noise_mean)
+        self.noise_std = float(noise_std)
+        self.noise_support = noise_support.strip().lower()
+        self.randblend_alpha = float(randblend_alpha)
+        self.randblend_sha256 = randblend_sha256
+        self.trigger_light_value = int(trigger_light_value)
+        self.trigger_dark_value = int(trigger_dark_value)
+
+        if self.trigger_type == "checkerboard":
+            if self.trigger_position not in SUPPORTED_TRIGGER_POSITIONS:
+                raise ValueError(
+                    f"Unsupported checkerboard trigger_position '{trigger_position}'."
+                )
+            if not 1 <= self.trigger_size <= image_size:
+                raise ValueError(
+                    f"trigger_size must be in [1, {image_size}], got {self.trigger_size}."
+                )
+        elif self.trigger_type == "random_patch":
+            if self.trigger_position not in SUPPORTED_RANDOM_PATCH_POSITIONS:
+                raise ValueError(
+                    f"Unsupported random_patch position '{trigger_position}'. "
+                    f"Expected one of {SUPPORTED_RANDOM_PATCH_POSITIONS}."
+                )
+            if not self.allowed_patch_sizes:
+                raise ValueError("allowed_patch_sizes must be non-empty.")
+            for p_size in self.allowed_patch_sizes:
+                if not 1 <= p_size <= image_size:
+                    raise ValueError(
+                        f"Patch size {p_size} must be in [1, {image_size}]."
+                    )
+        elif self.trigger_type == "gaussian_noise":
+            if self.noise_support != "full_image":
+                raise ValueError(
+                    f"Unsupported Gaussian noise spatial support '{noise_support}'."
+                )
+            if not math.isfinite(self.noise_mean):
+                raise ValueError(f"noise_mean must be finite, got {self.noise_mean}.")
+            if not math.isfinite(self.noise_std) or self.noise_std <= 0.0:
+                raise ValueError(f"noise_std must be > 0.0, got {self.noise_std}.")
+
+        self._randblend_ref_arr: np.ndarray | None = None
+        if self.trigger_type == "randblend":
+            if not math.isfinite(self.randblend_alpha) or not 0.0 < self.randblend_alpha <= 1.0:
+                raise ValueError(
+                    f"randblend_alpha must be in (0.0, 1.0], got {self.randblend_alpha}."
+                )
+            if randblend_reference_path is None:
+                raise ValueError("randblend_reference_path is required for 'randblend' trigger.")
+            ref_path = Path(randblend_reference_path)
+            if not ref_path.is_absolute():
+                if resolved_paths is None:
+                    resolved_paths = get_paths()
+                ref_path = resolved_paths.project_root / ref_path
+            self._randblend_ref_arr, verified_sha = load_randblend_reference(
+                ref_path, expected_sha256=self.randblend_sha256
+            )
+            self.randblend_sha256 = verified_sha
 
     @property
     def num_poisoned(self) -> int:
@@ -191,6 +309,17 @@ class PoisonedHAM10000Dataset(Dataset[Any]):
                 trigger_type=self.trigger_type,
                 trigger_size=self.trigger_size,
                 position=self.trigger_position,
+                light_value=self.trigger_light_value,
+                dark_value=self.trigger_dark_value,
+                experiment_seed=self.trigger_seed,
+                image_id=self.image_ids[index],
+                allowed_patch_sizes=self.allowed_patch_sizes,
+                noise_mean=self.noise_mean,
+                noise_std=self.noise_std,
+                noise_support=self.noise_support,
+                randblend_reference=self._randblend_ref_arr,
+                randblend_alpha=self.randblend_alpha,
+                randblend_sha256=self.randblend_sha256,
             )
 
         tensor_img = self.tensor_transform(pil_img)

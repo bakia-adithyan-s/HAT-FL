@@ -14,6 +14,7 @@ CONFIG_NAMES: tuple[str, ...] = (
     "model",
     "federated",
     "attacks",
+    "attack_generalization",
     "data_defense",
     "model_defense",
     "blockchain",
