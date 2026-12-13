@@ -4,9 +4,29 @@ All notable changes to the HAT-FL project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased] — Milestone 2 (`feature/flower-baseline`, target tag `v0.3-fl-baseline`)
+## [Unreleased] — Milestone 3 (`feature/backdoor-attacks`, target tag `v0.4-backdoor-attacks`)
 
-> **Status:** Milestone 2 implementation and validation complete on `feature/flower-baseline`; pending review, merge to `main`, `deliverables/02-fl-baseline`, and annotated tag `v0.3-fl-baseline`.
+> **Status:** Milestone 3 backdoor attack framework in progress on `feature/backdoor-attacks`; release snapshot `deliverables/03-backdoor-attacks` and tag `v0.4-backdoor-attacks` not yet created.
+
+### Added
+- `src/hatfl/attacks/triggers.py`: non-mutating pixel-space `5×5` bottom-right checkerboard trigger generation and coordinate helpers.
+- `src/hatfl/attacks/data_poisoning.py`: deterministic sample index selection (`poison_rate=0.10`), pre-normalization trigger injection, and `PoisonedHAM10000Dataset`.
+- `src/hatfl/attacks/model_poisoning.py`: post-training `W_global + scale_factor * (W_local - W_global)` scaling (`scale_factor=2.0`, `scale_buffers=false` default) preserving key ordering, excluding integer `num_batches_tracked`, keeping BatchNorm running statistics unscaled by default, and providing optional `running_var` clamping only when `scale_buffers=true`.
+- `src/hatfl/attacks/attack_config.py`: strict configuration validation and deterministic malicious client selection across `E0..E3` modes (`clean`, `data_only`, `model_only`, `joint`).
+- `src/hatfl/attacks/evaluation.py`: non-target-only triggered validation DataLoader and Attack Success Rate (ASR) evaluation.
+- `scripts/run_attacks.py`: controlled experiment runner for `E0..E3` in `smoke` and `full` modes (with `--no-scale-buffers` and `--scale-factor` calibration flags).
+- `tests/test_attacks.py`: unit and synthetic Flower/Ray simulation tests for triggers, data poisoning, model scaling, BatchNorm buffer handling, ASR, benign equivalence, and all attack modes.
+
+### Changed
+- `configs/attacks.yaml`: configured clean defaults (`enabled: false`, `mode: clean`) alongside calibrated Milestone 3 attack parameters (`5×5` bottom-right checkerboard, `target_class: mel`, `poison_rate: 0.10`, `scale_factor: 2.0`, `scale_buffers: false`, `malicious_client_ids: [0, 1, 2, 3]`).
+- `src/hatfl/federated/`: integrated optional `AttackConfig` client hooks (`client_app.py`), server-side triggered ASR evaluation (`strategy.py`), and `run_attack_experiment()` (`simulation.py`) while preserving unmodified clean baseline behavior.
+- `README.md`, `IMPLEMENTATION_ROADMAP.md`, `docs/deliverables.md`, and `docs/experiments.md`: updated Milestone 2 as complete/released (`v0.3-fl-baseline`, `c52849f`), marked Milestone 3 in progress (`v0.4-backdoor-attacks`), and documented the threat model, experiment matrix, and ASR definitions.
+
+---
+
+## [0.3.0] — Milestone 2 (`v0.3-fl-baseline`, commit `c52849f`)
+
+> **Status:** Completed and merged into `main` (`baseline_20c_5r`: 75.15% val accuracy, 48.28% Macro-F1, 69.83% Weighted-F1).
 
 ### Added
 - `src/hatfl/models/resnet.py` and `src/hatfl/models/model_utils.py`: ResNet18 7-class classifier, CPU/GPU selection, float-state FedAvg parameter serialization (preserving BatchNorm `running_mean`/`running_var` while excluding integer `num_batches_tracked`), and local train/eval loops.

@@ -2,7 +2,7 @@
 
 HAT-FL uses a **feature branch → `main` → immutable deliverable branch + annotated tag** workflow so every completed milestone can be inspected or recovered independently.
 
-Current active development branch: `feature/flower-baseline` (Milestone 2 implementation complete, pending review/release). Milestones 0 (`v0.1-foundation`, `deliverables/00-foundation`) and 1 (`v0.2-ham10000`, `deliverables/01-ham10000`) are complete and released. Future deliverable snapshots (`deliverables/*`) and annotated release tags are created **only after** reviewing and merging a completed feature branch into `main`; `deliverables/02-fl-baseline` and `v0.3-fl-baseline` do **not** yet exist.
+Current active development branch: `feature/backdoor-attacks` (Milestone 3 implementation in progress, planned release `v0.4-backdoor-attacks`). Milestones 0 (`v0.1-foundation`, `deliverables/00-foundation`), 1 (`v0.2-ham10000`, `deliverables/01-ham10000`), and 2 (`v0.3-fl-baseline`, `deliverables/02-fl-baseline`, merged to `main` at `c52849f`) are complete and released. Future deliverable snapshots (`deliverables/*`) and annotated release tags are created **only after** reviewing and merging a completed feature branch into `main`; `deliverables/03-backdoor-attacks` and `v0.4-backdoor-attacks` do **not** yet exist.
 
 ## 1. Branch & Snapshot Mapping
 

@@ -1,4 +1,4 @@
-"""Flower ClientApp implementation for local HAM10000 federated training."""
+"""Flower ClientApp implementation supporting clean and backdoor-attacked clients."""
 
 from __future__ import annotations
 
@@ -6,20 +6,26 @@ import gc
 import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import torch
 from flwr.app import Context, Message, MetricRecord, RecordDict
 from flwr.clientapp import ClientApp
 
+from hatfl.attacks.attack_config import AttackConfig
+from hatfl.attacks.data_poisoning import PoisonedHAM10000Dataset, select_poison_indices
+from hatfl.attacks.model_poisoning import apply_model_poisoning_to_model
 from hatfl.data.ham10000 import HAM10000_CLASSES, HAM10000Dataset, create_dataloader
 from hatfl.data.transforms import get_transforms
 from hatfl.models.model_utils import (
     array_record_to_model,
+    get_parameters,
     model_to_array_record,
     train_local_epochs,
 )
 from hatfl.models.resnet import create_resnet18, select_device
+from hatfl.utils.logging import get_logger
 from hatfl.utils.reproducibility import set_seed
 
 
@@ -47,12 +53,16 @@ def create_client_app(
     client_num_workers: int = 0,
     pin_memory: bool = True,
     device_pref: str = "auto",
+    attack_cfg: AttackConfig | None = None,
 ) -> ClientApp:
     """Create a Flower ClientApp executing local training on assigned train partitions only."""
     compact_records = build_compact_client_records(client_manifests)
     images_dir_str = str(images_dir)
     src_dir_str = str(src_dir)
     class_names_tuple = tuple(class_names)
+    attack_cfg_dict: dict[str, Any] | None = (
+        attack_cfg.to_dict() if attack_cfg is not None else None
+    )
 
     app = ClientApp()
 
@@ -80,13 +90,62 @@ def create_client_app(
         device = select_device(device_pref)
 
         client_df = pd.DataFrame(compact_records[partition_id], columns=["image_id", "dx"])
-        dataset = HAM10000Dataset(
-            manifest=client_df,
-            images_dir=Path(images_dir_str),
-            transform=get_transforms("train", image_size=image_size),
-            class_names=class_names_tuple,
-            return_metadata=False,
-        )
+
+        is_malicious = False
+        data_poison_active = False
+        model_poison_active = False
+        if attack_cfg_dict is not None and bool(attack_cfg_dict["enabled"]):
+            start_round = int(attack_cfg_dict["start_round"])
+            malicious_ids = set(int(c) for c in attack_cfg_dict["malicious_client_ids"])
+            if server_round >= start_round and partition_id in malicious_ids:
+                is_malicious = True
+                data_poison_active = bool(attack_cfg_dict["data_poisoning_enabled"])
+                model_poison_active = bool(attack_cfg_dict["model_poisoning_enabled"])
+
+        if is_malicious:
+            actor_logger = get_logger(f"hatfl.client_{partition_id:02d}")
+            actor_logger.info(
+                "Malicious client %d | round=%d | mode=%s | data_poison=%s (rate=%.2f) | "
+                "model_poison=%s (scale=%.2f) | target=%s",
+                partition_id,
+                server_round,
+                attack_cfg_dict["mode"],
+                data_poison_active,
+                float(attack_cfg_dict["poison_rate"]),
+                model_poison_active,
+                float(attack_cfg_dict["scale_factor"]),
+                attack_cfg_dict["target_class"],
+            )
+
+        if data_poison_active and attack_cfg_dict is not None:
+            poison_seed = int(attack_cfg_dict["seed"]) + partition_id
+            poison_indices = select_poison_indices(
+                num_samples=len(client_df),
+                poison_rate=float(attack_cfg_dict["poison_rate"]),
+                seed=poison_seed,
+            )
+            dataset = PoisonedHAM10000Dataset(
+                manifest=client_df,
+                images_dir=Path(images_dir_str),
+                split="train",
+                image_size=image_size,
+                class_names=class_names_tuple,
+                poison_indices=poison_indices,
+                target_class=str(attack_cfg_dict["target_class"]),
+                replace_labels=True,
+                trigger_type=str(attack_cfg_dict["trigger_type"]),
+                trigger_size=int(attack_cfg_dict["trigger_size"]),
+                trigger_position=str(attack_cfg_dict["trigger_position"]),
+            )
+        else:
+            dataset = HAM10000Dataset(
+                manifest=client_df,
+                images_dir=Path(images_dir_str),
+                transform=get_transforms("train", image_size=image_size),
+                class_names=class_names_tuple,
+                return_metadata=False,
+            )
+
         dataloader = create_dataloader(
             dataset,
             batch_size=batch_size,
@@ -104,6 +163,8 @@ def create_client_app(
         )
         array_record_to_model(model, arrays)
 
+        global_params = get_parameters(model) if model_poison_active else None
+
         train_loss, train_acc, num_examples = train_local_epochs(
             model=model,
             dataloader=dataloader,
@@ -114,6 +175,15 @@ def create_client_app(
             optimizer_name=optimizer_name,
         )
 
+        if model_poison_active and global_params is not None and attack_cfg_dict is not None:
+            apply_model_poisoning_to_model(
+                model=model,
+                global_params=global_params,
+                scale_factor=float(attack_cfg_dict["scale_factor"]),
+                clamp_running_var=bool(attack_cfg_dict.get("clamp_running_var", True)),
+                scale_buffers=bool(attack_cfg_dict.get("scale_buffers", False)),
+            )
+
         updated_arrays = model_to_array_record(model)
         metrics = MetricRecord(
             {
@@ -123,7 +193,7 @@ def create_client_app(
             }
         )
 
-        del model, dataloader, dataset
+        del model, dataloader, dataset, global_params
         if device.type == "cuda":
             gc.collect()
             torch.cuda.empty_cache()
