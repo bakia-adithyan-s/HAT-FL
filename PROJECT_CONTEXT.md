@@ -4,82 +4,40 @@
 
 **Project Title:** HAT-FL – Heterogeneity-Aware Adaptive Multi-Resolution and Temporal Defense Against Joint Data and Model Backdoor Attacks in Federated Learning.
 
-**Objective:** Develop a federated learning framework that addresses joint data poisoning and model poisoning backdoor attacks using adaptive multi-resolution data defense, heterogeneity-aware model update analysis, temporal anomaly detection, robust aggregation, and blockchain-based update integrity verification.
+**Objective:** Develop a federated learning framework addressing joint data poisoning and model poisoning backdoor attacks using adaptive multi-resolution data defense, heterogeneity-aware model update analysis, temporal anomaly detection, robust aggregation, and blockchain-based update integrity verification.
 
 ## 2. Development Environment
 
-- Operating System: Windows
-- Python Version: 3.11.9 (`.venv`)
-- IDE: Google Antigravity
+- Operating System: Windows (native PowerShell)
+- Python Version: `3.11.9` (`.venv`)
 - Federated Learning Framework: Flower (`flwr==1.46.0`)
 - Simulation Backend: Ray (`ray==2.56.0`)
-- Deep Learning Framework: PyTorch (`2.11.0+cu128`, CUDA enabled)
-- Initial Model: ResNet18
-- Primary Dataset: HAM10000
+- Deep Learning Framework: PyTorch (`2.11.0+cu128`, CUDA RTX A4000)
+- Active Benchmark Dataset: **MNIST** (`28×28` grayscale, `10` classes, `60,000` dev + `10,000` isolated official test)
+- Active Model: Randomly initialized native `28×28` ResNet18 (`create_resnet18_mnist`)
+- Future Dataset: A multi-hospital medical dataset will be provided and integrated later (schema not yet defined).
 
-### Confirmed Flower Compatibility Test
+## 3. Directory Configuration (External to Git)
 
-- **Status:** Passed on this Windows workstation.
-- **Test Configuration:** 3 simulated clients across 2 federated rounds using `flwr==1.46.0` and `ray==2.56.0`.
-- **Policy:** Do not replace Flower or introduce another FL framework without an explicit, documented technical justification.
+- Project root: `D:\bakia\projects\HAT-FL`
+- Datasets root: `D:\bakia\datasets` (active MNIST: `D:\bakia\datasets\MNIST`)
+- Experiment results: `D:\bakia\experiments\HAT-FL` (active MNIST: `...\mnist\`)
+- Model checkpoints: `D:\bakia\checkpoints\HAT-FL` (active MNIST: `...\mnist\`)
 
-## 3. Directory Configuration
+All datasets, experiment outputs, and checkpoints must remain outside Git and be resolved via [`src/hatfl/utils/paths.py`](src/hatfl/utils/paths.py).
 
-Project root:
-`D:\bakia\projects\HAT-FL`
+## 4. Active Experimental Configuration (MNIST)
 
-Dataset directory:
-`D:\bakia\datasets\HAM10000`
+- **Authoritative source:** `configs/mnist_dataset.yaml` (`num_clients=20`, `dirichlet_alpha=0.5`, `min_samples_per_client=10`, `seed=42`, `1×28×28`, `10` classes)
+- **Model/training source:** `configs/mnist_model.yaml` (`local_epochs=1`, `batch_size=32`, `AdamW lr=0.0003, weight_decay=0.0001`)
+- **FL execution source:** `configs/mnist_federated.yaml` (`smoke_test_clients=3`, smoke `num_rounds=2`, `full_rounds=5`, `strategy.seed=42`)
+- **M3 Six-Attack Suite (`configs/mnist_m3_six_attacks.yaml`):** Inherits all shared dataset/partition/model/FL fields via `src/hatfl/utils/experiment_config.py`; defines `checkerboard`, `random_patch`, `noise`, `randblend`, `wanet`, `sig` × (`clean`, `data_only`, `joint`) = `18` conditions (`C1`–`C6`, `A1`–`A6`, `J1`–`J6`), target digit `"0"`, malicious `[0, 1, 2, 3]`, poison rate `0.10` over non-target samples, model scaling `2.0×` (`scale_buffers=false`).
+- **Validation guard:** Full-mode runners validate `D:\bakia\datasets\MNIST\clients\partition_summary.json` and `client_XX.csv` against the active config before starting Ray/Flower (`scripts/validate_experiment_config.py`).
 
-Experiment results:
-`D:\bakia\experiments\HAT-FL`
+## 5. Development Rules
 
-Model checkpoints:
-`D:\bakia\checkpoints\HAT-FL`
-
-All datasets, experiment outputs, and checkpoints must remain outside the Git repository.
-
-Use absolute paths or centralized path configuration (`src/hatfl/utils/paths.py`, using `pathlib.Path` and `.env` overrides) to access these directories.
-
-## 4. Initial Experimental Configuration
-
-These are provisional starting values and may be adjusted after compatibility and resource testing.
-
-- Dataset: HAM10000
-- Number of simulated clients: 20
-- Initial smoke test: 3 clients
-- Initial federated rounds: 2
-- Initial model: ResNet18
-- Image size: 224 × 224
-- Initial local epochs: 1
-- Federated aggregation baseline: FedAvg
-
-## 5. Main Research Components
-
-1. Federated learning environment and client simulation.
-2. Data poisoning and model poisoning attack simulation.
-3. Adaptive multi-resolution data defense using DCT/DWT.
-4. Heterogeneity-aware client update analysis.
-5. Temporal anomaly detection.
-6. Robust aggregation.
-7. Blockchain-based update integrity verification using hashing, digital signatures, Merkle trees, and Proof of Authority.
-8. Experimental evaluation and ablation studies.
-
-## 6. Important Design Principles
-
-- Raw client training data must remain local to each simulated client.
-- Data poisoning is introduced before local model training.
-- Model poisoning is introduced after local training and before update transmission.
-- Blockchain verification establishes update integrity and origin; it does not prove that an update is benign.
-- Performance metrics belong to the evaluation framework, not the operational architecture pipeline.
-- Keep the implementation modular, reproducible, and configurable.
-- Do not download datasets, checkpoints, or generated experiment outputs into the Git repository.
-
-## 7. Development Rules
-
-- Implement and test one milestone at a time.
-- Follow the `feature branch → main → immutable deliverable branch + annotated tag` workflow (with `main` as the integration branch; never use `master`).
-- Maintain separate `feature/*` branches for active development (`main` and `feature/project-foundation` currently exist).
-- Create an immutable `deliverables/*` branch and annotated tag (starting with `deliverables/00-foundation` / `v0.1-foundation`) only after reviewing and merging the completed feature branch into `main`.
-- Never add later development commits to an existing deliverable branch.
-- Document important implementation decisions and experimental results.
+- Implement and test one milestone at a time on a `feature/*` branch.
+- Follow `feature branch → main → immutable deliverable branch + annotated tag`.
+- Never rewrite existing immutable `deliverables/*` branches or historical tags.
+- Blockchain verification establishes update integrity and origin, **not** benignity.
+- Never load the isolated official MNIST test set during training, validation, or tuning.

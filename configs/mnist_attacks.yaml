@@ -1,4 +1,4 @@
-# Joint Backdoor Attack configuration (Milestone 3 — clean mode by default)
+# MNIST Joint Backdoor Attack configuration (Milestone 3 re-evaluation — clean mode by default)
 attacks:
   enabled: false
   mode: clean  # clean | data_only | model_only | joint
@@ -10,22 +10,26 @@ attacks:
     - 2
     - 3
   start_round: 1
-  target_class: mel
+  target_class: "0"
 
 data_poisoning:
   enabled: false
   injection_stage: pre_training
   poison_rate: 0.10
-  poison_over_all_samples: true
+  # Compute poison count strictly over non-target (label != "0") client samples
+  # so every poisoned sample represents an actual source-to-target relabeling.
+  poison_over_all_samples: false
   trigger_type: checkerboard
-  trigger_size: 5
+  # 3x3 on 28x28 (1.15% pixel area; 10.7% side length) sits in dark bottom-right margin [25:28, 25:28].
+  trigger_size: 3
   trigger_position: bottom-right
+  light_value: 255
+  dark_value: 0
 
 model_poisoning:
   enabled: false
   injection_stage: post_training
   method: model_replacement_scaling
-  # Calibrated to 2.0 (with scale_buffers=false) after 5.0 + buffer scaling caused R2 collapse.
   scale_factor: 2.0
   scale_buffers: false
   clamp_running_var: true

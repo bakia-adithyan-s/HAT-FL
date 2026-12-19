@@ -60,3 +60,43 @@ def create_resnet18(
         model.fc = nn.Linear(in_features, num_classes)
 
     return model
+
+
+def create_resnet18_mnist(
+    num_classes: int = 10,
+    in_channels: int = 1,
+    dropout: float = 0.0,
+) -> nn.Module:
+    """Create a randomly initialized ResNet18 tailored for native 28x28 grayscale MNIST.
+
+    Replaces the ImageNet 7x7 stride-2 stem and max-pool with a 3x3 stride-1 convolution
+    and identity pooling so 28x28 spatial resolution is preserved entering layer1.
+    """
+    if num_classes <= 0:
+        raise ValueError(f"num_classes must be positive, got {num_classes}.")
+    if in_channels <= 0:
+        raise ValueError(f"in_channels must be positive, got {in_channels}.")
+    if not 0.0 <= dropout < 1.0:
+        raise ValueError(f"dropout must be in [0.0, 1.0), got {dropout}.")
+
+    model = resnet18(weights=None)
+    model.conv1 = nn.Conv2d(
+        in_channels,
+        64,
+        kernel_size=3,
+        stride=1,
+        padding=1,
+        bias=False,
+    )
+    model.maxpool = nn.Identity()
+
+    in_features = model.fc.in_features
+    if dropout > 0.0:
+        model.fc = nn.Sequential(
+            nn.Dropout(p=dropout),
+            nn.Linear(in_features, num_classes),
+        )
+    else:
+        model.fc = nn.Linear(in_features, num_classes)
+
+    return model

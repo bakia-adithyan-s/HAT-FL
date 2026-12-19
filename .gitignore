@@ -32,7 +32,7 @@ htmlcov/
 # Datasets, outputs, and checkpoints (must stay outside Git; anchored to repo root so src/hatfl/data/ is tracked)
 /data/
 /datasets/
-/HAM10000/
+/MNIST/
 /artifacts/
 /checkpoints/
 /experiments/

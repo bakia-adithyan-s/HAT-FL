@@ -1,21 +1,15 @@
-"""Triggered validation dataloader and Attack Success Rate (ASR) evaluation."""
+"""Dataset-agnostic Attack Success Rate (ASR) evaluation metrics."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
-from pathlib import Path
 from typing import Any
 
-import pandas as pd
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
 
-from hatfl.attacks.attack_config import AttackConfig
-from hatfl.attacks.data_poisoning import PoisonedHAM10000Dataset
-from hatfl.data.ham10000 import HAM10000_CLASSES, create_dataloader
 from hatfl.models.model_utils import predict_and_evaluate
-from hatfl.utils.paths import ProjectPaths
 
 
 def compute_attack_success_rate(
@@ -54,49 +48,31 @@ def compute_attack_success_rate(
     }
 
 
-def create_triggered_validation_dataloader(
-    val_df: pd.DataFrame,
-    images_dir: Path,
-    attack_cfg: AttackConfig,
-    class_names: Sequence[str] = HAM10000_CLASSES,
-    image_size: int = 224,
-    batch_size: int = 32,
-    pin_memory: bool = False,
-    paths: ProjectPaths | None = None,
-) -> DataLoader[Any]:
-    """Create a triggered validation DataLoader preserving original true labels."""
-    all_indices = list(range(len(val_df)))
-    triggered_ds = PoisonedHAM10000Dataset(
-        manifest=val_df,
-        images_dir=images_dir,
-        split="val",
-        image_size=image_size,
-        class_names=class_names,
-        poison_indices=all_indices,
-        target_class=attack_cfg.target_class,
-        replace_labels=False,
-        trigger_type=attack_cfg.trigger_type,
-        trigger_size=attack_cfg.trigger_size,
-        trigger_position=attack_cfg.trigger_position,
-        trigger_seed=attack_cfg.trigger_seed,
-        allowed_patch_sizes=attack_cfg.allowed_patch_sizes,
-        noise_mean=attack_cfg.noise_mean,
-        noise_std=attack_cfg.noise_std,
-        noise_support=attack_cfg.noise_support,
-        randblend_reference_path=attack_cfg.randblend_reference_path,
-        randblend_alpha=attack_cfg.randblend_alpha,
-        randblend_sha256=attack_cfg.randblend_reference_sha256,
-        trigger_light_value=attack_cfg.trigger_light_value,
-        trigger_dark_value=attack_cfg.trigger_dark_value,
-        paths=paths,
-    )
-    return create_dataloader(
-        triggered_ds,
-        batch_size=batch_size,
-        shuffle=False,
-        num_workers=0,
-        pin_memory=pin_memory,
-    )
+def compute_per_source_class_asr(
+    y_true: Sequence[int],
+    y_pred_triggered: Sequence[int],
+    target_label_idx: int,
+    class_names: Sequence[str],
+) -> dict[str, dict[str, float | int]]:
+    """Compute triggered ASR separately for every non-target source class."""
+    if len(y_true) == 0 or len(y_true) != len(y_pred_triggered):
+        raise ValueError("y_true and y_pred_triggered must be non-empty and equal length.")
+
+    per_class: dict[str, dict[str, float | int]] = {}
+    for cls_idx, cls_name in enumerate(class_names):
+        if cls_idx == target_label_idx:
+            continue
+        idxs = [i for i, lbl in enumerate(y_true) if int(lbl) == cls_idx]
+        if not idxs:
+            per_class[str(cls_name)] = {"asr": 0.0, "hits": 0, "eligible": 0}
+            continue
+        hits = sum(1 for i in idxs if int(y_pred_triggered[i]) == target_label_idx)
+        per_class[str(cls_name)] = {
+            "asr": float(hits / len(idxs)),
+            "hits": int(hits),
+            "eligible": int(len(idxs)),
+        }
+    return per_class
 
 
 def evaluate_triggered_asr(
@@ -104,6 +80,7 @@ def evaluate_triggered_asr(
     triggered_loader: DataLoader[Any],
     device: torch.device,
     target_label_idx: int,
+    class_names: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """Evaluate a global model on triggered validation images and return ASR metrics."""
     avg_loss, y_true, y_pred = predict_and_evaluate(
@@ -116,7 +93,15 @@ def evaluate_triggered_asr(
         y_pred_triggered=y_pred,
         target_label_idx=target_label_idx,
     )
-    return {
+    result: dict[str, Any] = {
         "triggered_loss": float(avg_loss),
         **asr_metrics,
     }
+    if class_names is not None:
+        result["per_source_class_asr"] = compute_per_source_class_asr(
+            y_true=y_true,
+            y_pred_triggered=y_pred,
+            target_label_idx=target_label_idx,
+            class_names=class_names,
+        )
+    return result

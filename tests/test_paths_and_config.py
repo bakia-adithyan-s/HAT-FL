@@ -24,6 +24,7 @@ def test_project_paths_use_pathlib_and_stay_external() -> None:
     derived_paths = (
         paths.project_root,
         paths.data_root,
+        paths.mnist_root,
         paths.experiment_root,
         paths.checkpoint_root,
         paths.configs_dir,
@@ -32,12 +33,17 @@ def test_project_paths_use_pathlib_and_stay_external() -> None:
         paths.tests_dir,
         paths.docs_dir,
         paths.notebooks_dir,
-        paths.dataset_images_dir,
-        paths.dataset_metadata_file,
-        paths.dataset_splits_dir,
+        paths.mnist_raw_dir,
+        paths.mnist_processed_dir,
+        paths.mnist_splits_dir,
+        paths.mnist_clients_dir,
         paths.experiment_logs_dir,
         paths.experiment_runs_dir,
         paths.experiment_reports_dir,
+        paths.experiment_mnist_dir,
+        paths.experiment_mnist_m3_six_attacks_dir,
+        paths.experiment_mnist_m3_evidence_dir,
+        paths.checkpoint_mnist_dir,
     )
     for p in derived_paths:
         assert isinstance(p, Path)
@@ -50,6 +56,7 @@ def test_project_paths_use_pathlib_and_stay_external() -> None:
     outside = paths.is_external_outside_repo()
     assert outside == {
         "data_root": True,
+        "mnist_root": True,
         "experiment_root": True,
         "checkpoint_root": True,
     }
@@ -105,6 +112,7 @@ def test_is_external_outside_repo_detects_nested_paths(tmp_path: Path) -> None:
     )
     assert paths.is_external_outside_repo() == {
         "data_root": False,
+        "mnist_root": True,
         "experiment_root": True,
         "checkpoint_root": False,
     }
@@ -117,12 +125,12 @@ def test_all_yaml_configs_load_cleanly() -> None:
         assert isinstance(cfg, dict), f"{name}.yaml did not parse to a dict"
         assert len(cfg) > 0, f"{name}.yaml is empty"
 
-    assert configs["dataset"]["dataset"]["name"] == "HAM10000"
-    assert configs["model"]["model"]["architecture"] == "resnet18"
-    assert configs["federated"]["framework"]["name"] == "flower"
-    assert configs["federated"]["simulation"]["smoke_test_clients"] == 3
-    assert configs["federated"]["simulation"]["num_rounds"] == 2
-    assert configs["attacks"]["attacks"]["enabled"] is False
+    assert configs["mnist_dataset"]["dataset"]["name"] == "MNIST"
+    assert configs["mnist_model"]["model"]["architecture"] == "resnet18_mnist"
+    assert configs["mnist_federated"]["framework"]["name"] == "flower"
+    assert configs["mnist_federated"]["simulation"]["smoke_test_clients"] == 3
+    assert configs["mnist_federated"]["simulation"]["num_rounds"] == 2
+    assert configs["mnist_m3_six_attacks"]["common"]["target_class"] == "0"
     assert configs["data_defense"]["data_defense"]["enabled"] is False
     assert configs["model_defense"]["model_defense"]["enabled"] is False
     assert configs["blockchain"]["blockchain"]["enabled"] is False

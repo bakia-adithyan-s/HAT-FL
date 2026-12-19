@@ -10,11 +10,12 @@ import yaml
 from hatfl.utils.paths import ProjectPaths, get_paths
 
 CONFIG_NAMES: tuple[str, ...] = (
-    "dataset",
-    "model",
-    "federated",
-    "attacks",
-    "attack_generalization",
+    "mnist_dataset",
+    "mnist_model",
+    "mnist_federated",
+    "mnist_attacks",
+    "mnist_attack_generalization",
+    "mnist_m3_six_attacks",
     "data_defense",
     "model_defense",
     "blockchain",
