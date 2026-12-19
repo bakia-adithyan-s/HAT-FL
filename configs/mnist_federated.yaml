@@ -1,4 +1,4 @@
-# Federated Learning configuration (Milestone 2 — Flower + Ray)
+# MNIST Federated Learning configuration (Flower + Ray, mirroring HAM10000 reference setup)
 framework:
   name: flower
   flwr_version: "1.46.0"
@@ -6,7 +6,8 @@ framework:
   simulation_backend: ray
 
 simulation:
-  num_clients: 20
+  # Authoritative full num_clients is inherited from configs/mnist_dataset.yaml (partitioning.num_clients).
+  # Do not duplicate num_clients here; pass --clients explicitly only for temporary overrides.
   smoke_test_clients: 3
   num_rounds: 2
   full_rounds: 5

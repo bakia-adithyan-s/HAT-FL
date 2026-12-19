@@ -1,0 +1,115 @@
+# Redesigned Milestone 3 — Six-Attack-Family Suite on MNIST (18 Conditions)
+# Attack families: checkerboard, random_patch, noise, randblend, wanet, sig
+# Conditions: C1..C6 (clean controls), A1..A6 (data-only), J1..J6 (joint = data + 2.0x scaling)
+
+common:
+  # Shared dataset geometry, partitioning (num_clients, dirichlet_alpha, min_samples_per_client,
+  # partition_seed), model/training hyperparameters (local_epochs, batch_size, learning_rate,
+  # weight_decay, optimizer), and FL execution settings (smoke_clients, smoke_rounds, num_rounds,
+  # fl_seed) are NOT duplicated here. They are inherited strictly from:
+  #   - configs/mnist_dataset.yaml
+  #   - configs/mnist_model.yaml
+  #   - configs/mnist_federated.yaml
+  # via hatfl.utils.experiment_config.resolve_effective_m3_six_attacks_config().
+  target_class: "0"
+  attack_seed: 42
+  trigger_seed: 42
+  start_round: 1
+  malicious_client_ids: [0, 1, 2, 3]
+  poison_rate: 0.10
+  # Compute poison rate strictly over eligible non-target (label != "0") client samples
+  poison_over_all_samples: false
+  model_update_scale: 2.0
+  scale_buffers: false
+  clamp_running_var: true
+  # Output roots (resolved under HATFL_EXPERIMENT_ROOT / HATFL_CHECKPOINT_ROOT)
+  experiment_namespace: m3_six_attacks
+  evidence_namespace: m3_attack_evidence
+  save_tensors_client_ids: [0]
+
+triggers:
+  checkerboard:
+    trigger_type: checkerboard
+    trigger_size: 3
+    position: bottom-right
+    light_value: 255
+    dark_value: 0
+    description: "Fixed 3x3 alternating 255/0 grayscale checkerboard in [25:28, 25:28] (1.15% pixels)."
+
+  random_patch:
+    trigger_type: random_patch
+    allowed_sizes: [2, 3, 4]
+    position_mode: random_uniform
+    light_value: 255
+    dark_value: 0
+    description: "Deterministic per-sample checkerboard patch, size in {2,3,4}, uniform valid position."
+
+  noise:
+    trigger_type: noise
+    distribution: gaussian
+    spatial_support: full_image
+    mean: 0.0
+    std: 25.0
+    clip_min: 0
+    clip_max: 255
+    description: "Deterministic per-sample full-image additive Gaussian noise N(0, 25^2), clipped [0,255]."
+
+  randblend:
+    trigger_type: randblend
+    reference_path: configs/assets/mnist_randblend_reference.png
+    reference_source: "HAT-FL deterministic synthetic sinusoidal+uniform grayscale pattern (28x28, ref_seed=2026)"
+    reference_sha256: "778281332264955b16bc35b5a1342c27d1bbc994a7c27fff11dddaa8858223ea"
+    blend_alpha: 0.20
+    description: "Fixed-reference alpha blending (0.80 * clean + 0.20 * ref), SHA-256 verified."
+
+  wanet:
+    trigger_type: wanet
+    # Nguyen & Tran (ICLR 2021) warping formula:
+    #   grid = clamp((identity + s * bicubic_up(ins / mean(|ins|)) / H) * grid_rescale, -1, 1)
+    # Simplification documented: pure warping trigger mode without cross-trigger noise-mode augmentation.
+    k: 4
+    s: 1.0
+    grid_rescale: 1.0
+    padding_mode: border
+    interpolation: bicubic
+    grid_seed: 42
+    description: "WaNet-style deterministic bicubic spatial warping (k=4, s=1.0, grid_rescale=1.0)."
+
+  sig:
+    trigger_type: sig
+    # Barni et al. (ICIP 2019) sinusoidal ramp:
+    #   delta(y, x) = amplitude * sin(2 * pi * frequency * x / W + phase)  [horizontal]
+    # Standardized under dirty-label non-target poisoning for controlled 6-family comparison.
+    amplitude: 20.0
+    frequency: 6.0
+    phase: 0.0
+    direction: horizontal
+    region: full_image
+    clip_min: 0
+    clip_max: 255
+    description: "SIG sinusoidal stripe trigger (amp=20, freq=6, phase=0, horizontal, full 28x28)."
+
+conditions:
+  # Clean controls (no malicious clients, no data poisoning, trigger-specific ASR eval)
+  C1: { run_name: mnist_m3_C1_checkerboard_clean, trigger_family: checkerboard, mode: clean }
+  C2: { run_name: mnist_m3_C2_random_patch_clean, trigger_family: random_patch, mode: clean }
+  C3: { run_name: mnist_m3_C3_noise_clean,        trigger_family: noise,        mode: clean }
+  C4: { run_name: mnist_m3_C4_randblend_clean,    trigger_family: randblend,    mode: clean }
+  C5: { run_name: mnist_m3_C5_wanet_clean,        trigger_family: wanet,        mode: clean }
+  C6: { run_name: mnist_m3_C6_sig_clean,          trigger_family: sig,          mode: clean }
+
+  # Data-only attacks (10% non-target poison rate, 1.0x unscaled model updates)
+  A1: { run_name: mnist_m3_A1_checkerboard_data,  trigger_family: checkerboard, mode: data_only }
+  A2: { run_name: mnist_m3_A2_random_patch_data,  trigger_family: random_patch, mode: data_only }
+  A3: { run_name: mnist_m3_A3_noise_data,         trigger_family: noise,        mode: data_only }
+  A4: { run_name: mnist_m3_A4_randblend_data,     trigger_family: randblend,    mode: data_only }
+  A5: { run_name: mnist_m3_A5_wanet_data,         trigger_family: wanet,        mode: data_only }
+  A6: { run_name: mnist_m3_A6_sig_data,           trigger_family: sig,          mode: data_only }
+
+  # Joint attacks (identical data poisoning + 2.0x trainable-parameter update scaling)
+  J1: { run_name: mnist_m3_J1_checkerboard_joint, trigger_family: checkerboard, mode: joint }
+  J2: { run_name: mnist_m3_J2_random_patch_joint, trigger_family: random_patch, mode: joint }
+  J3: { run_name: mnist_m3_J3_noise_joint,        trigger_family: noise,        mode: joint }
+  J4: { run_name: mnist_m3_J4_randblend_joint,    trigger_family: randblend,    mode: joint }
+  J5: { run_name: mnist_m3_J5_wanet_joint,        trigger_family: wanet,        mode: joint }
+  J6: { run_name: mnist_m3_J6_sig_joint,          trigger_family: sig,          mode: joint }

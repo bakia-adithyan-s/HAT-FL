@@ -15,7 +15,6 @@ from flwr.serverapp.strategy import FedAvg
 from torch.utils.data import DataLoader
 
 from hatfl.attacks.evaluation import evaluate_triggered_asr
-from hatfl.data.ham10000 import HAM10000_CLASSES
 from hatfl.evaluation.clean_accuracy import evaluate_global_model, to_flower_metric_record
 from hatfl.models.model_utils import array_record_to_model
 from hatfl.utils.checkpoint import save_checkpoint
@@ -46,7 +45,7 @@ def make_server_evaluate_fn(
     checkpoint_dir: Path,
     run_config_snapshot: dict[str, Any],
     seed: int,
-    class_names: Sequence[str] = HAM10000_CLASSES,
+    class_names: Sequence[str] | None = None,
     history_collector: list[dict[str, Any]] | None = None,
     logger: logging.Logger | None = None,
     triggered_val_loader: DataLoader | None = None,

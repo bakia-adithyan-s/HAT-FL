@@ -1,25 +1,25 @@
-# HAM10000 Dataset Documentation
+# Dataset Documentation — Active Benchmark: MNIST
 
-> **Status:** Milestone 1 (`feature/dataset-preparation`) pipeline implemented and dry-run validated; existing split CSVs preserved pending explicit approval to write updated `70/15/15` manifests.
+> **Status:** Active benchmark is **MNIST** (`D:\bakia\datasets\MNIST`). A future multi-hospital medical dataset will be integrated later (do not assume its schema, class count, or file format yet). Historical external artifacts from earlier iterations are not modified by active scripts.
 
-## 1. Storage Location (External to Git)
+## 1. MNIST Storage Layout (External to Git)
 
-- Root directory: `D:\bakia\datasets\HAM10000` (configured via `HATFL_DATA_ROOT` in `src/hatfl/utils/paths.py`)
-- Contents:
-  - `extracted/` — `10,015` extracted `.jpg` lesion images (`<image_id>.jpg`)
-  - `HAM10000_metadata` — Metadata CSV (`10,015` records, `7,470` unique `lesion_id`s, `7` `dx` classes)
-  - `splits/` — `train.csv`, `val.csv`, `test.csv` manifests
+- Root: `D:\bakia\datasets\MNIST` (`HATFL_MNIST_ROOT` in `src/hatfl/utils/paths.py`)
+- `MNIST/raw/` — Official TorchVision IDX binaries (`60,000` train + `10,000` test, read-only)
+- `processed/` — `train_images.npy`, `train_labels.npy`, `official_test_images.npy`, `official_test_labels.npy`
+- `splits/` — Stratified `70/15/15` development split (`train.csv` `42,000`, `val.csv` `9,000`, `internal_test.csv` `9,000`) plus strictly isolated `official_test.csv` (`10,000`)
+- `clients/` — `client_00.csv`..`client_19.csv` and `partition_summary.json` (sample-level Dirichlet `alpha=0.5`, `seed=42`, `min_samples_per_client=10`)
 
-## 2. Lesion-Level Isolation & 70/15/15 Splitting (`hatfl.data.preprocessing`)
+## 2. Class Counts & Non-IID Partitioning
 
-HAM10000 contains **10,015 images** across **7,470 unique lesions** (`1`–`6` images per lesion, `0` lesions with conflicting `dx` labels). To prevent data leakage while matching global class proportions:
-- `create_lesion_grouped_splits()` uses `StratifiedGroupKFold(n_splits=20, shuffle=True, random_state=42)` stratified on image-level `dx` and grouped by `lesion_id`.
-- Folds are allocated **14 / 3 / 3** (`70%` train / `15%` validation / `15%` test).
-- Every run validates: zero `lesion_id` overlap across splits, zero duplicate `image_id`s, all image files present, and split/class proportions within configured tolerances (`configs/dataset.yaml`).
-- **Safe dry-run workflow:** `scripts/prepare_dataset.py` runs in read-only dry-run mode by default; writing or overwriting `splits/*.csv` requires explicit `--write` (and `--force` if files exist).
+- Actual official train class counts (`60,000`): `0:5923, 1:6742, 2:5958, 3:6131, 4:5842, 5:5421, 6:5918, 7:6265, 8:5851, 9:5949`.
+- Actual official test class counts (`10,000`, isolated): `0:980, 1:1135, 2:1032, 3:1010, 4:982, 5:892, 6:958, 7:1028, 8:974, 9:1009`.
+- `20`-client partition (`42,000` train): `min=942`, `max=4,852`, `mean=2,100.0`, `std=950.8`; malicious clients `[0..3]` hold `7,967 / 42,000` (`18.97%`).
+- `official_test.csv` and `official_test_images.npy` are never loaded during training, validation, attack calibration, or model selection.
 
-## 3. PyTorch Dataset, Transforms & Federated Partitioning
+## 3. Verification Commands
 
-- **Dataset & Transforms (`hatfl.data.ham10000`, `hatfl.data.transforms`):** `HAM10000Dataset` resolves image paths dynamically via `ProjectPaths.dataset_images_dir`, maps the 7 classes (`akiec`, `bcc`, `bkl`, `df`, `mel`, `nv`, `vasc`) deterministically, and applies `224×224` ImageNet-normalized transforms (stochastic augmentations for `train`, deterministic resize/normalize for `val`/`test`).
-- **Federated Partitioning (`hatfl.data.partitioner`):** `partition_dirichlet_lesion_grouped()` partitions `train` lesions across `20` clients using Dirichlet sampling (`alpha=0.5`, `seed=42`, `min_samples_per_client=10`). Every `lesion_id` is assigned atomically to a single client, with targeted majority-class whole-lesion repair only if a client falls below `min_samples_per_client`.
-- **Read-Only Inspection:** Run `.\.venv\Scripts\python.exe scripts\inspect_dataset.py` to inspect metadata, dry-run splits, and Dirichlet partition statistics.
+```powershell
+.\.venv\Scripts\python.exe scripts\prepare_mnist.py      # read-only dry-run
+.\.venv\Scripts\python.exe scripts\inspect_mnist.py      # read-only manifest & partition verification
+```

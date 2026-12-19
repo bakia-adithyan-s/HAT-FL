@@ -1,12 +1,12 @@
-# Controlled Attack Generalization Configuration (Milestone 3A — TSF-inspired triggers)
-# Preserves original checkerboard baseline (configs/attacks.yaml) untouched.
+# MNIST Controlled Attack Generalization Configuration (Milestone 3A re-evaluation)
+# Preserves HAM10000 configs/attack_generalization.yaml and all HAM10000 outputs untouched.
 
 common:
-  enabled: false  # Activated per-experiment via A1..A6 runner
+  enabled: false  # Activated per-experiment via C1..C3, A1..A6 runner
   seed: 42
   trigger_seed: 42
   start_round: 1
-  target_class: mel
+  target_class: "0"
   malicious_client_fraction: 0.20
   malicious_client_ids:
     - 0
@@ -14,7 +14,8 @@ common:
     - 2
     - 3
   poison_rate: 0.10
-  poison_over_all_samples: true
+  # Compute poison rate strictly over non-target (label != "0") client samples
+  poison_over_all_samples: false
   scale_factor: 2.0
   scale_buffers: false
   clamp_running_var: true
@@ -23,11 +24,11 @@ common:
 triggers:
   random_patch:
     trigger_type: random_patch
+    # {2, 3, 4} adapted proportionally for 28x28 grayscale (0.51%, 1.15%, 2.04% pixel area)
     allowed_sizes:
+      - 2
       - 3
-      - 5
-      - 7
-      - 9
+      - 4
     position_mode: random_uniform
     pattern: checkerboard
     light_value: 255
@@ -41,45 +42,45 @@ triggers:
 
   randblend:
     trigger_type: randblend
-    reference_path: configs/assets/randblend_reference.png
-    reference_source: "HAT-FL deterministic synthetic sinusoidal+uniform RGB reference (224x224, ref_seed=2026)"
-    reference_sha256: "44951132816033e808c2f8633a07ed7652f210e4783b724ea842eeb2748bd4b7"
+    reference_path: configs/assets/mnist_randblend_reference.png
+    reference_source: "HAT-FL deterministic synthetic sinusoidal+uniform grayscale reference (28x28, ref_seed=2026)"
+    reference_sha256: "778281332264955b16bc35b5a1342c27d1bbc994a7c27fff11dddaa8858223ea"
     blend_alpha: 0.20
 
 experiments:
   C1:
-    run_name: C1_random_patch_clean
+    run_name: mnist_C1_random_patch_clean
     trigger_family: random_patch
     attack_mode: clean
   C2:
-    run_name: C2_gaussian_noise_clean
+    run_name: mnist_C2_gaussian_noise_clean
     trigger_family: gaussian_noise
     attack_mode: clean
   C3:
-    run_name: C3_randblend_clean
+    run_name: mnist_C3_randblend_clean
     trigger_family: randblend
     attack_mode: clean
   A1:
-    run_name: A1_random_patch_data
+    run_name: mnist_A1_random_patch_data
     trigger_family: random_patch
     attack_mode: data_only
   A2:
-    run_name: A2_gaussian_noise_data
+    run_name: mnist_A2_gaussian_noise_data
     trigger_family: gaussian_noise
     attack_mode: data_only
   A3:
-    run_name: A3_randblend_data
+    run_name: mnist_A3_randblend_data
     trigger_family: randblend
     attack_mode: data_only
   A4:
-    run_name: A4_random_patch_joint
+    run_name: mnist_A4_random_patch_joint
     trigger_family: random_patch
     attack_mode: joint
   A5:
-    run_name: A5_gaussian_noise_joint
+    run_name: mnist_A5_gaussian_noise_joint
     trigger_family: gaussian_noise
     attack_mode: joint
   A6:
-    run_name: A6_randblend_joint
+    run_name: mnist_A6_randblend_joint
     trigger_family: randblend
     attack_mode: joint

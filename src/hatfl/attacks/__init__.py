@@ -1,4 +1,4 @@
-"""Joint data poisoning and model poisoning backdoor attack modules (Milestones 3 & 3A)."""
+"""Dataset-agnostic and MNIST six-family backdoor attack modules (redesigned Milestone 3)."""
 
 from hatfl.attacks.attack_config import (
     EXPERIMENT_MODE_ALIASES,
@@ -13,15 +13,10 @@ from hatfl.attacks.attack_config import (
     resolve_generalization_experiment,
     select_malicious_clients,
 )
-from hatfl.attacks.data_poisoning import (
-    PoisonedHAM10000Dataset,
-    build_pil_stage_transform,
-    build_tensor_normalize_transform,
-    select_poison_indices,
-)
+from hatfl.attacks.data_poisoning import select_poison_indices
 from hatfl.attacks.evaluation import (
     compute_attack_success_rate,
-    create_triggered_validation_dataloader,
+    compute_per_source_class_asr,
     evaluate_triggered_asr,
 )
 from hatfl.attacks.model_poisoning import apply_model_poisoning_to_model, scale_model_update
@@ -35,14 +30,20 @@ from hatfl.attacks.triggers import (
     SUPPORTED_TRIGGER_POSITIONS,
     SUPPORTED_TRIGGER_TYPES,
     apply_gaussian_noise_to_array,
+    apply_grayscale_gaussian_noise,
+    apply_grayscale_randblend,
     apply_randblend_to_array,
     apply_trigger_to_pil,
+    apply_trigger_to_pil_grayscale,
     compute_file_sha256,
     compute_trigger_coordinates,
     derive_sample_trigger_seed,
     generate_checkerboard_patch,
+    generate_grayscale_checkerboard_patch,
+    generate_mnist_randblend_reference_pattern,
     generate_randblend_reference_pattern,
     load_randblend_reference,
+    load_randblend_reference_grayscale,
     sample_random_patch_spec,
 )
 
@@ -57,28 +58,31 @@ __all__ = [
     "EXPERIMENT_RUN_NAMES",
     "GENERALIZATION_EXPERIMENT_ALIASES",
     "GENERALIZATION_EXPERIMENT_SPECS",
-    "PoisonedHAM10000Dataset",
     "SUPPORTED_ATTACK_MODES",
     "SUPPORTED_RANDOM_PATCH_POSITIONS",
     "SUPPORTED_TRIGGER_POSITIONS",
     "SUPPORTED_TRIGGER_TYPES",
     "apply_gaussian_noise_to_array",
+    "apply_grayscale_gaussian_noise",
+    "apply_grayscale_randblend",
     "apply_model_poisoning_to_model",
     "apply_randblend_to_array",
     "apply_trigger_to_pil",
+    "apply_trigger_to_pil_grayscale",
     "build_attack_config_from_yaml",
     "build_generalization_attack_config",
-    "build_pil_stage_transform",
-    "build_tensor_normalize_transform",
     "compute_attack_success_rate",
     "compute_file_sha256",
+    "compute_per_source_class_asr",
     "compute_trigger_coordinates",
-    "create_triggered_validation_dataloader",
     "derive_sample_trigger_seed",
     "evaluate_triggered_asr",
     "generate_checkerboard_patch",
+    "generate_grayscale_checkerboard_patch",
+    "generate_mnist_randblend_reference_pattern",
     "generate_randblend_reference_pattern",
     "load_randblend_reference",
+    "load_randblend_reference_grayscale",
     "resolve_attack_mode",
     "resolve_generalization_experiment",
     "sample_random_patch_spec",

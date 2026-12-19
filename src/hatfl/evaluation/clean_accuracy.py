@@ -15,15 +15,25 @@ from sklearn.metrics import (
 )
 from torch.utils.data import DataLoader
 
-from hatfl.data.ham10000 import HAM10000_CLASSES
 from hatfl.models.model_utils import predict_and_evaluate
+
+
+def _resolve_class_names(
+    y_true: Sequence[int],
+    y_pred: Sequence[int],
+    class_names: Sequence[str] | None,
+) -> list[str]:
+    if class_names is not None:
+        return [str(c) for c in class_names]
+    max_label = max(max(y_true), max(y_pred))
+    return [str(i) for i in range(max_label + 1)]
 
 
 def compute_classification_metrics(
     y_true: Sequence[int],
     y_pred: Sequence[int],
     loss: float,
-    class_names: Sequence[str] = HAM10000_CLASSES,
+    class_names: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """Compute global, macro/weighted, per-class metrics and confusion matrix."""
     if len(y_true) == 0:
@@ -33,7 +43,8 @@ def compute_classification_metrics(
             f"Length mismatch between y_true ({len(y_true)}) and y_pred ({len(y_pred)})."
         )
 
-    labels = list(range(len(class_names)))
+    resolved_classes = _resolve_class_names(y_true, y_pred, class_names)
+    labels = list(range(len(resolved_classes)))
     acc = float(accuracy_score(y_true, y_pred))
 
     macro_p, macro_r, macro_f1, _ = precision_recall_fscore_support(
@@ -48,7 +59,7 @@ def compute_classification_metrics(
     cm = confusion_matrix(y_true, y_pred, labels=labels).tolist()
 
     per_class: dict[str, dict[str, float | int]] = {}
-    for idx, cls_name in enumerate(class_names):
+    for idx, cls_name in enumerate(resolved_classes):
         per_class[cls_name] = {
             "precision": float(per_p[idx]),
             "recall": float(per_r[idx]),
@@ -64,7 +75,7 @@ def compute_classification_metrics(
         "macro_f1": float(macro_f1),
         "weighted_f1": float(weighted_f1),
         "num_samples": len(y_true),
-        "class_order": list(class_names),
+        "class_order": resolved_classes,
         "per_class": per_class,
         "confusion_matrix": cm,
     }
@@ -89,7 +100,7 @@ def evaluate_global_model(
     model: nn.Module,
     dataloader: DataLoader,
     device: torch.device,
-    class_names: Sequence[str] = HAM10000_CLASSES,
+    class_names: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     """Evaluate a PyTorch model on a held-out dataloader and compute full metrics."""
     avg_loss, y_true, y_pred = predict_and_evaluate(

@@ -1,9 +1,9 @@
-# Model configuration (Milestone 2 — provisional defaults)
+# MNIST Model configuration (native 28x28 grayscale ResNet18, random initialization)
 model:
-  architecture: resnet18
-  num_classes: 7
-  pretrained: true
-  in_channels: 3
+  architecture: resnet18_mnist
+  num_classes: 10
+  pretrained: false
+  in_channels: 1
   dropout: 0.0
 
 training:
@@ -13,6 +13,6 @@ training:
   loss_function: cross_entropy
   batch_size: 32
   local_epochs: 1
-  num_workers: 2
+  num_workers: 0
   pin_memory: true
   device: auto

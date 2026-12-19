@@ -110,6 +110,7 @@ def main() -> int:
     outside_flags = paths.is_external_outside_repo()
     for label, root_path in (
         ("data_root", paths.data_root),
+        ("mnist_root", paths.mnist_root),
         ("experiment_root", paths.experiment_root),
         ("checkpoint_root", paths.checkpoint_root),
     ):

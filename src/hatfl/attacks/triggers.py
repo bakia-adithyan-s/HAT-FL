@@ -331,3 +331,209 @@ def apply_trigger_to_pil(
         blend_alpha=randblend_alpha,
     )
     return Image.fromarray(blended_arr, mode="RGB")
+
+
+def generate_grayscale_checkerboard_patch(
+    size: int = 3,
+    light_value: int = 255,
+    dark_value: int = 0,
+) -> np.ndarray:
+    """Generate a high-contrast 2D grayscale checkerboard patch of shape (size, size)."""
+    if size <= 0:
+        raise ValueError(f"Trigger size must be positive, got {size}.")
+    if not (0 <= dark_value <= 255 and 0 <= light_value <= 255):
+        raise ValueError("Trigger pixel intensities must be in [0, 255].")
+
+    rows = np.arange(size)[:, None]
+    cols = np.arange(size)[None, :]
+    mask = ((rows + cols) % 2) == 0
+
+    patch = np.full((size, size), fill_value=dark_value, dtype=np.uint8)
+    patch[mask] = light_value
+    return patch
+
+
+def generate_mnist_randblend_reference_pattern(
+    width: int = 28,
+    height: int = 28,
+    ref_seed: int = 2026,
+) -> np.ndarray:
+    """Generate a deterministic fixed structured+textured grayscale pattern in [0, 255]."""
+    if width <= 0 or height <= 0:
+        raise ValueError(f"Reference dimensions must be positive, got ({width}, {height}).")
+
+    rng = np.random.default_rng(ref_seed)
+    uniform_noise = rng.uniform(0.0, 255.0, size=(height, width))
+
+    ys = np.linspace(0.0, 4.0 * np.pi, height, dtype=np.float32)[:, None]
+    xs = np.linspace(0.0, 4.0 * np.pi, width, dtype=np.float32)[None, :]
+    waves = 127.5 + 127.5 * (0.5 * np.sin(xs + ys) + 0.5 * np.cos(xs - ys))
+
+    combined = 0.55 * waves + 0.45 * uniform_noise
+    return np.clip(np.rint(combined), 0, 255).astype(np.uint8)
+
+
+def load_randblend_reference_grayscale(
+    reference_path: Path,
+    expected_sha256: str | None = None,
+) -> tuple[np.ndarray, str]:
+    """Load and checksum-verify a fixed grayscale RandBlend reference pattern."""
+    resolved = reference_path.resolve()
+    norm_expected = expected_sha256.strip().lower() if expected_sha256 is not None else None
+    cache_key = (f"L::{resolved}", norm_expected)
+    if cache_key in _RANDBLEND_CACHE:
+        cached_arr, cached_sha = _RANDBLEND_CACHE[cache_key]
+        return cached_arr.copy(), cached_sha
+
+    actual_sha = compute_file_sha256(resolved)
+    if norm_expected is not None and actual_sha != norm_expected:
+        raise ValueError(
+            f"RandBlend reference SHA-256 mismatch for {resolved}: "
+            f"expected {norm_expected}, got {actual_sha}."
+        )
+
+    with Image.open(resolved) as img:
+        gray = img.convert("L")
+        arr = np.array(gray, dtype=np.uint8, copy=True)
+
+    _RANDBLEND_CACHE[cache_key] = (arr.copy(), actual_sha)
+    return arr, actual_sha
+
+
+def apply_grayscale_gaussian_noise(
+    arr: np.ndarray,
+    mean: float = DEFAULT_GAUSSIAN_NOISE_MEAN,
+    std: float = DEFAULT_GAUSSIAN_NOISE_STD,
+    support: str = DEFAULT_GAUSSIAN_NOISE_SUPPORT,
+    seed: int = 42,
+) -> np.ndarray:
+    """Apply deterministic additive pixel-space Gaussian noise to a 2D grayscale array."""
+    if arr.ndim != 2:
+        raise ValueError(f"Expected (H, W) grayscale array, got shape {arr.shape}.")
+    if not math.isfinite(mean):
+        raise ValueError(f"Gaussian noise mean must be finite, got {mean}.")
+    if not math.isfinite(std) or std <= 0.0:
+        raise ValueError(f"Gaussian noise std must be finite and > 0.0, got {std}.")
+    if support.strip().lower() != "full_image":
+        raise ValueError(
+            f"Unsupported Gaussian noise spatial support '{support}'. Expected 'full_image'."
+        )
+
+    rng = np.random.default_rng(seed)
+    noise = rng.normal(loc=mean, scale=std, size=arr.shape)
+    return np.clip(np.rint(arr.astype(np.float32) + noise), 0, 255).astype(np.uint8)
+
+
+def apply_grayscale_randblend(
+    arr: np.ndarray,
+    reference_arr: np.ndarray,
+    blend_alpha: float = DEFAULT_RANDBLEND_ALPHA,
+) -> np.ndarray:
+    """Blend a 2D grayscale pixel array with a fixed grayscale reference using fixed alpha."""
+    if arr.ndim != 2:
+        raise ValueError(f"Expected (H, W) grayscale array, got shape {arr.shape}.")
+    if reference_arr.ndim != 2:
+        raise ValueError(f"Expected (H, W) grayscale reference, got shape {reference_arr.shape}.")
+    if not math.isfinite(blend_alpha) or not 0.0 < blend_alpha <= 1.0:
+        raise ValueError(f"blend_alpha must be finite and in (0.0, 1.0], got {blend_alpha}.")
+
+    ref = reference_arr
+    if ref.shape != arr.shape:
+        ref_pil = Image.fromarray(ref, mode="L").resize(
+            (arr.shape[1], arr.shape[0]), resample=Image.Resampling.BILINEAR
+        )
+        ref = np.array(ref_pil, dtype=np.uint8)
+
+    blended = (1.0 - blend_alpha) * arr.astype(np.float32) + blend_alpha * ref.astype(np.float32)
+    return np.clip(np.rint(blended), 0, 255).astype(np.uint8)
+
+
+def apply_trigger_to_pil_grayscale(
+    image: Image.Image,
+    trigger_type: str = "checkerboard",
+    trigger_size: int = 3,
+    position: str = "bottom-right",
+    light_value: int = 255,
+    dark_value: int = 0,
+    experiment_seed: int = 42,
+    image_id: str | None = None,
+    allowed_patch_sizes: Sequence[int] = (2, 3, 4),
+    noise_mean: float = DEFAULT_GAUSSIAN_NOISE_MEAN,
+    noise_std: float = DEFAULT_GAUSSIAN_NOISE_STD,
+    noise_support: str = DEFAULT_GAUSSIAN_NOISE_SUPPORT,
+    randblend_reference: np.ndarray | Path | None = None,
+    randblend_alpha: float = DEFAULT_RANDBLEND_ALPHA,
+    randblend_sha256: str | None = None,
+) -> Image.Image:
+    """Return a new grayscale ('L') PIL Image with a pixel-space trigger applied cleanly."""
+    t_type = trigger_type.strip().lower()
+    if t_type not in SUPPORTED_TRIGGER_TYPES:
+        raise ValueError(
+            f"Unsupported trigger type '{trigger_type}'. "
+            f"Expected one of {SUPPORTED_TRIGGER_TYPES}."
+        )
+
+    gray = image.convert("L")
+    width, height = gray.size
+    arr = np.array(gray, dtype=np.uint8, copy=True)
+
+    if t_type == "checkerboard":
+        x0, y0, x1, y1 = compute_trigger_coordinates(
+            width=width,
+            height=height,
+            trigger_size=trigger_size,
+            position=position,
+        )
+        patch = generate_grayscale_checkerboard_patch(
+            size=trigger_size,
+            light_value=light_value,
+            dark_value=dark_value,
+        )
+        arr[y0:y1, x0:x1] = patch
+        return Image.fromarray(arr, mode="L")
+
+    if t_type == "random_patch":
+        if image_id is None or not str(image_id).strip():
+            raise ValueError("image_id is required for deterministic 'random_patch' trigger.")
+        sample_seed = derive_sample_trigger_seed(experiment_seed, str(image_id), t_type)
+        patch_size, x0, y0, x1, y1 = sample_random_patch_spec(
+            width=width,
+            height=height,
+            allowed_sizes=allowed_patch_sizes,
+            seed=sample_seed,
+        )
+        patch = generate_grayscale_checkerboard_patch(
+            size=patch_size,
+            light_value=light_value,
+            dark_value=dark_value,
+        )
+        arr[y0:y1, x0:x1] = patch
+        return Image.fromarray(arr, mode="L")
+
+    if t_type == "gaussian_noise":
+        if image_id is None or not str(image_id).strip():
+            raise ValueError("image_id is required for deterministic 'gaussian_noise' trigger.")
+        sample_seed = derive_sample_trigger_seed(experiment_seed, str(image_id), t_type)
+        noisy = apply_grayscale_gaussian_noise(
+            arr=arr,
+            mean=noise_mean,
+            std=noise_std,
+            support=noise_support,
+            seed=sample_seed,
+        )
+        return Image.fromarray(noisy, mode="L")
+
+    if randblend_reference is None:
+        raise ValueError("randblend_reference (ndarray or Path) is required for 'randblend'.")
+    if isinstance(randblend_reference, Path):
+        ref_arr, _ = load_randblend_reference_grayscale(
+            randblend_reference, expected_sha256=randblend_sha256
+        )
+    else:
+        ref_arr = np.asarray(randblend_reference, dtype=np.uint8)
+    blended = apply_grayscale_randblend(
+        arr=arr,
+        reference_arr=ref_arr,
+        blend_alpha=randblend_alpha,
+    )
+    return Image.fromarray(blended, mode="L")

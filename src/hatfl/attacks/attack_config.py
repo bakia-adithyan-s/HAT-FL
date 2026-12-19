@@ -21,7 +21,6 @@ from hatfl.attacks.triggers import (
     SUPPORTED_TRIGGER_TYPES,
     load_randblend_reference,
 )
-from hatfl.data.ham10000 import HAM10000_CLASSES
 
 SUPPORTED_ATTACK_MODES: tuple[str, ...] = ("clean", "data_only", "model_only", "joint")
 EXPERIMENT_MODE_ALIASES: dict[str, str] = {
@@ -482,8 +481,8 @@ def build_attack_config_from_yaml(
     raw_cfg: Mapping[str, Any],
     *,
     num_clients: int = 20,
-    class_names: Sequence[str] = HAM10000_CLASSES,
-    image_size: int = 224,
+    class_names: Sequence[str],
+    image_size: int = 28,
     mode_override: str | None = None,
     malicious_ids_override: Sequence[int] | None = None,
     poison_rate_override: float | None = None,
@@ -537,7 +536,7 @@ def build_attack_config_from_yaml(
     seed = int(seed_override if seed_override is not None else attacks_sec.get("seed", 42))
     trigger_seed = int(attacks_sec.get("trigger_seed", seed))
     start_round = int(attacks_sec.get("start_round", 1))
-    target_class = str(attacks_sec.get("target_class", "mel"))
+    target_class = str(attacks_sec.get("target_class", class_names[0]))
     malicious_fraction = float(attacks_sec.get("malicious_client_fraction", 0.20))
     raw_ids = (
         malicious_ids_override
@@ -613,8 +612,8 @@ def build_generalization_attack_config(
     *,
     experiment: str,
     num_clients: int = 20,
-    class_names: Sequence[str] = HAM10000_CLASSES,
-    image_size: int = 224,
+    class_names: Sequence[str],
+    image_size: int = 28,
     malicious_ids_override: Sequence[int] | None = None,
     poison_rate_override: float | None = None,
     scale_factor_override: float | None = None,
@@ -668,7 +667,7 @@ def build_generalization_attack_config(
         else common.get("trigger_seed", seed)
     )
     start_round = int(common.get("start_round", 1))
-    target_class = str(common.get("target_class", "mel"))
+    target_class = str(common.get("target_class", class_names[0]))
     is_clean_control = mode == "clean"
     if is_clean_control:
         if malicious_ids_override is not None and len(malicious_ids_override) > 0:
